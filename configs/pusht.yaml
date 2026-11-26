@@ -1,0 +1,65 @@
+# Online Exploratory World Model on PushT (DINO-WM backbone)
+seed: 0
+run_dir: runs/pusht
+
+env:
+  name: pusht
+  img_size: 224            # rendered frame size
+  max_episode_steps: 300
+
+collect:                   # Method 1: online exploratory data collection
+  n_episodes: 200
+  max_steps: 300
+  optimal_reward: pusht_optimal        # coverage reward - pusher/block distance (greedy)
+  explore_reward: collisions_plus_motion  # curiosity: pusher<->T collisions + pixel change
+  n_candidates: 16         # candidate actions evaluated by the action scorer
+  action_repeat: 2         # env steps each candidate is simulated for
+  local_radius: 60.0       # candidates sampled near the pusher (pixels in 512 workspace)
+  use_tree_search: true
+  window: 8                # local tree-search window (steps)
+  n_branches: 4            # branches explored per window -> suboptimal paths
+  execute_steps: 4         # steps of the optimal plan executed per window
+  explore_every: 4         # spawn an exploratory path every k executed steps
+  explore_len: 6           # length of each exploratory (suboptimal) path
+  random_path_prob: 0.1    # also store a purely random path with this probability
+
+model:
+  encoder: dinov2_vits14   # or "cnn" for a light, download-free encoder
+  img_size: 224
+  freeze_encoder: true
+  num_hist: 3              # history frames fed to the predictor
+  num_pred: 1
+  frameskip: 5             # env steps between WM frames (actions are concatenated)
+  action_emb_dim: 10
+  depth: 6
+  heads: 16
+  dropout: 0.1
+  reward_head: false
+
+train:
+  epochs: 100
+  batch_size: 32
+  lr: 5.0e-4
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  val_fraction: 0.1
+  num_workers: 4
+  amp: true
+
+plan:                      # CEM-MPC in latent space
+  objective: goal          # match the goal image latent
+  horizon: 5
+  num_samples: 300
+  topk: 30
+  iters: 10
+  init_std: 0.5
+  exec_steps: 1
+  max_steps: 300
+  eval_episodes: 10
+
+iterative:                 # Method 2: alternate training and planning
+  iterations: 5
+  initial_epochs: 50
+  epochs_per_iter: 10
+  plan_episodes: 20
+  explore_episodes: 10

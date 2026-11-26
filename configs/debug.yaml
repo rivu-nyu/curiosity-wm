@@ -1,0 +1,62 @@
+# Tiny, fast sanity-check config: small CNN encoder (no DINOv2 download), few episodes.
+seed: 0
+run_dir: runs/debug
+
+env:
+  name: pusht
+  img_size: 64
+  max_episode_steps: 60
+
+collect:
+  n_episodes: 3
+  max_steps: 60
+  optimal_reward: pusht_optimal
+  explore_reward: collisions_plus_motion
+  n_candidates: 6
+  action_repeat: 2
+  local_radius: 60.0
+  use_tree_search: true
+  window: 4
+  n_branches: 2
+  execute_steps: 2
+  explore_every: 4
+  explore_len: 4
+  random_path_prob: 0.1
+
+model:
+  encoder: cnn
+  img_size: 64
+  cnn_dim: 64
+  num_hist: 2
+  num_pred: 1
+  frameskip: 2
+  action_emb_dim: 8
+  depth: 2
+  heads: 4
+  dropout: 0.0
+  reward_head: false
+
+train:
+  epochs: 2
+  batch_size: 8
+  lr: 1.0e-3
+  val_fraction: 0.2
+  num_workers: 0
+  amp: false
+
+plan:
+  objective: goal
+  horizon: 3
+  num_samples: 32
+  topk: 4
+  iters: 2
+  exec_steps: 1
+  max_steps: 30
+  eval_episodes: 1
+
+iterative:
+  iterations: 1
+  initial_epochs: 1
+  epochs_per_iter: 1
+  plan_episodes: 1
+  explore_episodes: 0

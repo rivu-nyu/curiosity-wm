@@ -1,0 +1,67 @@
+# Online Exploratory World Model on Atari Breakout (DINO-WM backbone)
+seed: 0
+run_dir: runs/breakout
+
+env:
+  name: atari
+  game: ALE/Breakout-v5
+  frameskip: 4
+  full_action_space: false # 4 actions; set true for the 18-action space
+  max_episode_steps: 2000
+  auto_fire: true
+
+collect:
+  n_episodes: 100
+  max_steps: 1000
+  optimal_reward: atari_optimal        # game reward + paddle/ball alignment - life loss
+  explore_reward: pixel_change_middle  # one of: pixel_change_{upper,middle,lower,full}
+  n_candidates: 18         # >= num actions -> evaluate every action
+  action_repeat: 1
+  use_tree_search: true
+  window: 6
+  n_branches: 4
+  execute_steps: 3
+  explore_every: 4
+  explore_len: 8
+  random_path_prob: 0.2
+
+model:
+  encoder: dinov2_vits14
+  img_size: 224
+  freeze_encoder: true
+  num_hist: 3
+  num_pred: 1
+  frameskip: 1             # env already repeats each action 4 frames
+  action_emb_dim: 10
+  depth: 6
+  heads: 16
+  dropout: 0.1
+  reward_head: true        # needed for reward-based planning
+  reward_weight: 1.0
+
+train:
+  epochs: 100
+  batch_size: 32
+  lr: 5.0e-4
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  val_fraction: 0.1
+  num_workers: 4
+  amp: true
+
+plan:
+  objective: reward        # maximise predicted reward
+  horizon: 8
+  num_samples: 256
+  topk: 25
+  iters: 6
+  exec_steps: 1
+  max_steps: 2000
+  eval_episodes: 5
+
+iterative:
+  iterations: 5
+  initial_epochs: 50
+  epochs_per_iter: 10
+  plan_episodes: 10
+  explore_episodes: 5

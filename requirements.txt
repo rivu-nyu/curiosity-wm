@@ -1,0 +1,16 @@
+# Core
+numpy>=1.24
+torch>=2.1
+torchvision>=0.16
+pyyaml>=6.0
+tqdm>=4.65
+imageio>=2.31
+pillow>=10.0
+
+# Environments
+gymnasium>=0.29
+gym-pusht>=0.1.5          # PushT (pymunk + pygame)
+ale-py>=0.9               # Atari (ROMs are bundled with ale-py >= 0.9)
+
+# Optional
+# wandb>=0.16
