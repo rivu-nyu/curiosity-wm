@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "oewm"
+name = "curiosity-wm"
 version = "0.1.0"
-description = "Online Exploratory World Model: exploration-driven data collection for DINO-WM and mixed exploration for DreamerV3"
+description = "CuriosityWM — Online Exploratory World Models: exploration-driven data collection for DINO-WM and mixed exploration for DreamerV3"
 requires-python = ">=3.9"
 dependencies = [
   "numpy>=1.24", "torch>=2.1", "torchvision>=0.16", "pyyaml>=6.0",

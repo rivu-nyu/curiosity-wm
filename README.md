@@ -1,7 +1,7 @@
-# Deep Decision Making and Reinforcement Learning: Final Project Submission
+# CuriosityWM: Online Exploratory World Models via Curiosity-Driven Data Collection
 
-## Title
-**Online Exploratory World Model**
+<p align="center"><em>Deep Decision Making and Reinforcement Learning — Final Project (NYU)</em></p>
+<p align="center"><a href="https://rivu-nyu.github.io/curiosity-wm/">Project Page</a></p>
 
 ## Team Members
 
@@ -208,8 +208,8 @@ In the end, even though we didn't hit perfect scores, this journey helped us bet
 ### 7.1 Installation
 
 ```bash
-git clone https://github.com/rivu-nyu/ReinforcementLearning.git
-cd ReinforcementLearning
+git clone https://github.com/rivu-nyu/curiosity-wm.git
+cd curiosity-wm
 
 python -m venv .venv && source .venv/bin/activate     # or: conda create -n oewm python=3.10
 pip install -r requirements.txt

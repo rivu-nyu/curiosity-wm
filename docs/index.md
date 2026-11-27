@@ -4,7 +4,9 @@ header {
 }
 </style>
 
-# Deep Decision Making and Reinforcement Learning: Final Project Submission
+# CuriosityWM: Online Exploratory World Models via Curiosity-Driven Data Collection
+
+<p align="center"><em>Deep Decision Making and Reinforcement Learning — Final Project (NYU)</em> · <a href="https://github.com/rivu-nyu/curiosity-wm">Code</a></p>
 
 ## Team Members  
 
@@ -21,8 +23,6 @@ header {
 
 
 
-## Title  
-Online Exploratory World Model
 
 ## Contents
 - [Introduction](#1-introduction)
