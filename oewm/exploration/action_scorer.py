@@ -54,6 +54,8 @@ class ActionScorer:
         self.local_radius = local_radius
         self.local_fraction = local_fraction
         self.rng = np.random.default_rng(seed)
+        #: optional ScoreLog; every scoring call is recorded to train the neural scorer
+        self.log = None
 
     # ------------------------------------------------------------------ candidates
     def candidates(self) -> List:
@@ -98,6 +100,8 @@ class ActionScorer:
         # random tie-breaking
         opt_j = opt + 1e-6 * self.rng.random(len(actions))
         exp_j = exp + 1e-6 * self.rng.random(len(actions))
+        if self.log is not None:
+            self.log.add(self.env.last_obs, np.stack([self.env.encode_action(a) for a in actions]), opt, exp)
         oi = int(np.argmax(opt_j))
         exp_j[oi] = -np.inf  # exploratory action must differ from the optimal one
         ei = int(np.argmax(exp_j)) if len(actions) > 1 else oi

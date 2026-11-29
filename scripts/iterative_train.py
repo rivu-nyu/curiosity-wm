@@ -32,8 +32,38 @@ def save_planned(collector: ExplorationCollector, res: dict, out_dir: str, name:
         obs=np.stack([resize_frame(o, collector.img_size) for o in res["obs"]]).astype(np.uint8),
         actions=np.stack(res["actions"]).astype(np.float32),
         rewards=np.asarray(res["rewards"], dtype=np.float32),
+        contacts=np.asarray(res["contacts"], dtype=np.int16),
+        states=np.stack(res["states"]).astype(np.float32),
         kind=np.asarray("planned"),
     )
+
+
+def refresh_neural_scorer(collector: ExplorationCollector, cfg: dict, score_dir: str, run_dir: str,
+                          it: int, device) -> ExplorationCollector:
+    """Train the neural action scorer on all logged lookahead scores and swap it in."""
+    from oewm.exploration.neural_scorer import NeuralActionScorer, save_score_net, train_score_net
+    from oewm.exploration.score_log import load_score_logs
+
+    try:
+        logs = load_score_logs(score_dir)
+    except FileNotFoundError:
+        print("   no score logs yet; keeping the lookahead scorer")
+        return collector
+    ns = cfg.get("neural_scorer", {})
+    old = collector.scorer
+    net, metrics = train_score_net(logs, action_dim=logs["actions"].shape[-1], img_size=ns.get("img_size", 64),
+                                   epochs=ns.get("epochs", 20), batch_size=ns.get("batch_size", 128),
+                                   lr=float(ns.get("lr", 3e-4)), device=device, seed=cfg.get("seed", 0) + it)
+    save_score_net(net, os.path.join(run_dir, "checkpoints", "scorer", f"iter{it}.pt"), metrics)
+    c = cfg["collect"]
+    scorer = NeuralActionScorer(
+        collector.env, net=net, n_proposals=ns.get("n_proposals", 64), verify_topk=ns.get("verify_topk", 4),
+        device=device, optimal_fn=old.optimal_fn, explore_fn=old.explore_fn, n_candidates=old.n_candidates,
+        action_repeat=old.action_repeat, local_radius=old.local_radius, seed=cfg.get("seed", 0) + it,
+    )
+    scorer.log = old.log  # keep logging verified scores so the scorer improves every iteration
+    print(f"   neural scorer trained on {len(logs['frames'])} states: {metrics}")
+    return ExplorationCollector(collector.env, cfg, seed=cfg.get("seed", 0) + it, scorer=scorer)
 
 
 def main():
@@ -54,6 +84,10 @@ def main():
 
     env = make_env(cfg["env"])
     collector = ExplorationCollector(env, cfg, seed=cfg.get("seed", 0))
+    use_neural = bool(it_cfg.get("neural_scorer", False))
+    score_dir = os.path.join(run_dir, "scorer_logs")
+    if use_neural:
+        collector.enable_score_logging(score_dir, img_size=cfg.get("neural_scorer", {}).get("img_size", 64))
 
     # ---------------- iteration 0: exploration data + initial WM
     if not (args.skip_collect and os.path.isdir(explore_dir)):
@@ -67,6 +101,9 @@ def main():
 
     history = []
     for it in range(1, it_cfg["iterations"] + 1):
+        if use_neural:
+            print(f"== iteration {it}: training neural action scorer")
+            collector = refresh_neural_scorer(collector, cfg, score_dir, run_dir, it, device)
         print(f"== iteration {it}: planning with current WM")
         wm.eval()
         runner = build_runner(cfg, wm, env, device)
@@ -84,6 +121,8 @@ def main():
             collector.run(os.path.join(run_dir, "data", f"explore_iter{it}"), it_cfg["explore_episodes"],
                           start_seed=100_000 * it, prefix=f"it{it:02d}ep")
             data_dirs.append(os.path.join(run_dir, "data", f"explore_iter{it}"))
+            if collector.scorer.log is not None:
+                collector.scorer.log.flush()
         data_dirs.append(plan_dir)
         mean_ret = float(np.mean(returns)) if returns else 0.0
         print(f"   planning mean return: {mean_ret:.3f}")

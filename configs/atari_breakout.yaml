@@ -11,6 +11,8 @@ env:
   auto_fire: true
 
 collect:
+  mode: explore            # explore | random
+  scorer: lookahead        # lookahead | neural
   n_episodes: 100
   max_steps: 1000
   optimal_reward: atari_optimal        # game reward + paddle/ball alignment - life loss
@@ -65,3 +67,15 @@ iterative:
   epochs_per_iter: 10
   plan_episodes: 10
   explore_episodes: 5
+  neural_scorer: false
+
+neural_scorer:             # Finding 2: learned action scorer (used when iterative.neural_scorer=true
+  img_size: 64             #   or collect.scorer=neural with collect.scorer_ckpt)
+  epochs: 20
+  batch_size: 128
+  lr: 3.0e-4
+  n_proposals: 64          # candidates scored by the network per decision
+  verify_topk: 4           # top-k per head re-checked with real lookahead (0 = purely learned)
+
+analysis:
+  max_batches: 200         # batches used for the contact/free prediction-error analysis

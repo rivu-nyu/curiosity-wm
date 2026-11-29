@@ -82,8 +82,18 @@ def atari_optimal(prev, obs, reward, info, align_weight: float = 0.05) -> float:
     return float(reward) + align_weight * _breakout_alignment(obs) - penalty
 
 
+def no_intrinsic(prev, obs, reward, info) -> float:
+    """Ablation: no intrinsic signal -> the exploratory action is a random non-optimal one."""
+    return 0.0
+
+
 # ----------------------------------------------------------------------------- registry
-def get_reward_fn(name: str) -> RewardFn:
+def get_reward_fn(name: str, **kwargs) -> RewardFn:
+    """Look up a reward function. Stateful rewards (``rnd``) accept constructor kwargs."""
+    if name == "rnd":
+        from .rnd import RNDReward
+
+        return RNDReward(**kwargs)
     if name.startswith("pixel_change"):
         region = name.split("pixel_change_", 1)[1] if "_" in name[len("pixel_change"):] else "full"
         return make_pixel_change(region)
@@ -93,7 +103,8 @@ def get_reward_fn(name: str) -> RewardFn:
         "pusht_optimal": pusht_optimal,
         "atari_optimal": atari_optimal,
         "extrinsic": lambda prev, obs, r, info: float(r),
+        "none": no_intrinsic,
     }
     if name not in table:
-        raise KeyError(f"Unknown reward fn {name!r}. Options: pixel_change[_region], {list(table)}")
+        raise KeyError(f"Unknown reward fn {name!r}. Options: rnd, pixel_change[_region], {list(table)}")
     return table[name]

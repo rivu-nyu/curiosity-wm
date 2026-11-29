@@ -17,6 +17,7 @@ import torch
 
 from ..envs.base import SnapshotEnv
 from ..models.world_model import WorldModel
+from ..exploration.tree_search import state_vector
 from ..utils import resize_frame
 
 
@@ -112,13 +113,15 @@ class MPCRunner:
     @torch.no_grad()
     def run_episode(self, seed: int, max_steps: int = 300) -> Dict:
         env, fs, H = self.env, self.p.frameskip, self.wm.num_hist
-        obs, _ = env.reset(seed=seed)
+        obs, info0 = env.reset(seed=seed)
         goal = env.goal_frame() if self.p.objective == "goal" else None
         z_goal = self._encode([goal])[0, 0] if goal is not None else None
 
         frames, raw_obs = [obs], [obs]
         enc_actions: List[np.ndarray] = []      # per env step (encoded)
         rewards: List[float] = []
+        contacts: List[int] = []
+        states: List[np.ndarray] = [state_vector(info0)]
         wm_frames, wm_actions = [obs], []       # subsampled every fs steps for the WM history
         total, t, done, info = 0.0, 0, False, {}
         while not done and t < max_steps:
@@ -138,6 +141,8 @@ class MPCRunner:
                     enc_actions.append(env.encode_action(a))
                     raw_obs.append(obs)
                     rewards.append(r)
+                    contacts.append(int(info.get("n_contacts", 0)))
+                    states.append(state_vector(info))
                     frames.append(obs)
                     total += r
                     t += 1
@@ -156,4 +161,6 @@ class MPCRunner:
             "obs": raw_obs,
             "actions": enc_actions,
             "rewards": rewards,
+            "contacts": contacts,
+            "states": states,
         }

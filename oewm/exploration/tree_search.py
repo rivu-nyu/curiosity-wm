@@ -16,22 +16,44 @@ import numpy as np
 from .action_scorer import ActionScorer
 
 
+def state_vector(info: dict) -> np.ndarray:
+    """[agent_x, agent_y, block_x, block_y, block_angle] (NaN where unavailable, e.g. Atari)."""
+    agent = info.get("agent_pos")
+    block = info.get("block_pos")
+    if agent is None or block is None:
+        return np.full(5, np.nan, dtype=np.float32)
+    return np.array([*np.asarray(agent)[:2], *np.asarray(block)[:2], info.get("block_angle", 0.0)], dtype=np.float32)
+
+
 @dataclass
 class Trajectory:
-    """A contiguous trajectory: ``obs[0..T]`` and ``actions[0..T-1]``."""
+    """A contiguous trajectory: ``obs[0..T]``, ``actions[0..T-1]``.
+
+    ``contacts[t]`` is the number of pusher/object contact points after action ``t``;
+    ``states[t]`` is the low-dimensional state of frame ``t`` (used only for analysis).
+    """
 
     obs: List[np.ndarray] = field(default_factory=list)
     actions: List = field(default_factory=list)
     rewards: List[float] = field(default_factory=list)
     kind: str = "optimal"
+    contacts: List[int] = field(default_factory=list)
+    states: List[np.ndarray] = field(default_factory=list)
+
+    @classmethod
+    def start(cls, obs: np.ndarray, info: dict | None, kind: str) -> "Trajectory":
+        return cls(obs=[obs], kind=kind, states=[state_vector(info or {})])
 
     def __len__(self) -> int:
         return len(self.actions)
 
-    def add(self, action, obs, reward) -> None:
+    def add(self, action, obs, reward, info: dict | None = None) -> None:
+        info = info or {}
         self.actions.append(action)
         self.obs.append(obs)
         self.rewards.append(float(reward))
+        self.contacts.append(int(info.get("n_contacts", 0)))
+        self.states.append(state_vector(info))
 
 
 class LocalTreeSearch:
@@ -45,12 +67,12 @@ class LocalTreeSearch:
     # ------------------------------------------------------------------ rollouts
     def _rollout(self, plan: List) -> Tuple[float, Trajectory, bool]:
         """Execute ``plan`` from the current state, return (optimal return, traj, done)."""
-        traj = Trajectory(obs=[self.env.last_obs], kind="suboptimal")
+        traj = Trajectory.start(self.env.last_obs, self.env.last_info, "suboptimal")
         ret = 0.0
         for a in plan:
             prev, obs, r, info, done = self.scorer.simulate(a)
             ret += self.scorer.optimal_fn(prev, obs, r, info)
-            traj.add(a, obs, r)
+            traj.add(a, obs, r, info)
             if done:
                 return ret, traj, True
         return ret, traj, False

@@ -8,10 +8,12 @@ env:
   max_episode_steps: 300
 
 collect:                   # Method 1: online exploratory data collection
+  mode: explore            # explore | random (offline-random-data baseline)
+  scorer: lookahead        # lookahead | neural
   n_episodes: 200
   max_steps: 300
   optimal_reward: pusht_optimal        # coverage reward - pusher/block distance (greedy)
-  explore_reward: collisions_plus_motion  # curiosity: pusher<->T collisions + pixel change
+  explore_reward: collisions_plus_motion  # none | pixel_change | rnd | collisions | collisions_plus_motion
   n_candidates: 16         # candidate actions evaluated by the action scorer
   action_repeat: 2         # env steps each candidate is simulated for
   local_radius: 60.0       # candidates sampled near the pusher (pixels in 512 workspace)
@@ -55,7 +57,7 @@ plan:                      # CEM-MPC in latent space
   init_std: 0.5
   exec_steps: 1
   max_steps: 300
-  eval_episodes: 10
+  eval_episodes: 50        # per seed (reporting protocol)
 
 iterative:                 # Method 2: alternate training and planning
   iterations: 5
@@ -63,3 +65,15 @@ iterative:                 # Method 2: alternate training and planning
   epochs_per_iter: 10
   plan_episodes: 20
   explore_episodes: 10
+  neural_scorer: false     # true -> "Method 2 + neural action scorer"
+
+neural_scorer:             # Finding 2: learned action scorer (used when iterative.neural_scorer=true
+  img_size: 64             #   or collect.scorer=neural with collect.scorer_ckpt)
+  epochs: 20
+  batch_size: 128
+  lr: 3.0e-4
+  n_proposals: 64          # candidates scored by the network per decision
+  verify_topk: 4           # top-k per head re-checked with real lookahead (0 = purely learned)
+
+analysis:
+  max_batches: 200         # batches used for the contact/free prediction-error analysis

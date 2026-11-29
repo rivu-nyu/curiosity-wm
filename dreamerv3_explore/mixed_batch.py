@@ -31,11 +31,27 @@ REGIONS = {
 DEFAULT_SPLIT = (("policy", 16), ("random", 4), ("middle", 4), ("lower", 4), ("upper", 4))
 
 
-def assign_modes(num_envs: int = 32, split: Sequence[Tuple[str, int]] = DEFAULT_SPLIT) -> List[str]:
-    """Mode for each env index. ``split`` counts are rescaled when num_envs != 32."""
+EXPLORE_MODES = ("random", "middle", "lower", "upper")
+
+
+def assign_modes(num_envs: int = 32, split: Sequence[Tuple[str, int]] = DEFAULT_SPLIT,
+                 explore_fraction: Optional[float] = None) -> List[str]:
+    """Mode for each env index.
+
+    By default ``split`` (16 policy / 4 random / 4 middle / 4 lower / 4 upper) is rescaled to
+    ``num_envs``. With ``explore_fraction`` (Finding 7 sweep: 0, .25, .5, .75) that fraction of
+    envs explores, divided as evenly as possible over random / middle / lower / upper.
+    """
+    if explore_fraction is not None:
+        n_explore = int(round(explore_fraction * num_envs))
+        base, extra = divmod(n_explore, len(EXPLORE_MODES))
+        split = [("policy", num_envs - n_explore)] + [(m, base + (i < extra)) for i, m in enumerate(EXPLORE_MODES)]
+        return [name for name, c in split for _ in range(c)]
     total = sum(n for _, n in split)
-    counts = [int(round(n * num_envs / total)) for _, n in split]
-    counts[0] += num_envs - sum(counts)  # rounding remainder goes to the policy envs
+    raw = [n * num_envs / total for _, n in split]
+    counts = [int(np.floor(x)) for x in raw]
+    for i in np.argsort([-(x - np.floor(x)) for x in raw])[: num_envs - sum(counts)]:
+        counts[i] += 1  # largest-remainder rounding keeps the total exact
     modes: List[str] = []
     for (name, _), c in zip(split, counts):
         modes += [name] * c

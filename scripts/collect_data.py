@@ -18,6 +18,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", default=None, help="output dir (default: <run_dir>/data/explore)")
+    ap.add_argument("--log-scores", action="store_true",
+                    help="log lookahead scores to <run_dir>/scorer_logs for training the neural scorer")
     ap.add_argument("overrides", nargs="*", help="config overrides, e.g. collect.n_episodes=10")
     args = ap.parse_args()
 
@@ -28,6 +30,9 @@ def main():
 
     env = make_env(cfg["env"])
     collector = ExplorationCollector(env, cfg, seed=cfg.get("seed", 0))
+    if args.log_scores:
+        collector.enable_score_logging(os.path.join(cfg["run_dir"], "scorer_logs"),
+                                       img_size=cfg.get("neural_scorer", {}).get("img_size", 64))
     stats = collector.run(out, cfg["collect"]["n_episodes"], start_seed=cfg.get("seed", 0))
     env.close()
 

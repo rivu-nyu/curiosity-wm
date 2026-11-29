@@ -67,6 +67,10 @@ class SnapshotEnv(abc.ABC):
     def last_obs(self) -> np.ndarray:
         return self._last_obs  # type: ignore[attr-defined]
 
+    @property
+    def last_info(self) -> Dict[str, Any]:
+        return getattr(self, "_last_info", {})
+
     def goal_frame(self) -> np.ndarray | None:
         """Optional goal image for goal-conditioned planning (PushT)."""
         return None

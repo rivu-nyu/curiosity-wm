@@ -1,0 +1,20 @@
+# Finding 4: intrinsic reward comparison under the Method 2 architecture.
+name: pusht_intrinsic
+base_config: configs/pusht.yaml
+run_root: runs/experiments/pusht_intrinsic
+seeds: [0, 1, 2]
+eval_episodes: 50
+
+variants:
+  none:                           # exploratory action = random non-optimal candidate
+    pipeline: method2
+    overrides: [collect.explore_reward=none]
+  pixel_change:                   # generic visual novelty
+    pipeline: method2
+    overrides: [collect.explore_reward=pixel_change]
+  rnd:                            # Random Network Distillation
+    pipeline: method2
+    overrides: [collect.explore_reward=rnd]
+  collision:                      # task-relevant curiosity: pusher-T contacts
+    pipeline: method2
+    overrides: [collect.explore_reward=collisions]

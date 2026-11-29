@@ -42,6 +42,7 @@ CuriosityWM investigates how **curiosity-driven online experience collection** i
 - [Overall Research Conclusion](#overall-research-conclusion)
 - [Experimental Reporting Protocol](#experimental-reporting-protocol)
 - [Implementation Status](#implementation-status)
+- [Reproducing the Findings](#reproducing-the-findings)
 - [Repository Structure](#repository-structure)
 - [How to Run](#how-to-run)
 - [References](#references)
@@ -123,6 +124,8 @@ We introduce tree-search-based action exploration combined with a **collision-ba
 
 The full method **targets** approximately 78% planning success (sensitivity range 73–83%). At the central projection this would be about **87% of expert-trained DINO-WM performance** (78 / 90) without any pre-collected offline training trajectories — which, if achieved, would demonstrate the potential of targeted online data collection to reduce dependence on expert datasets.
 
+> **Code:** [`tree_search.py`](oewm/exploration/tree_search.py) · [`rewards.py`](oewm/exploration/rewards.py) (`collisions`) · [`neural_scorer.py`](oewm/exploration/neural_scorer.py) · experiment [`experiments/pusht_methods.yaml`](experiments/pusht_methods.yaml)
+
 ### Finding 3: Iterative training and planning may reduce the data-distribution gap
 
 Method 2 introduces a feedback loop between world-model learning, planning and environment interaction: the world model is trained on collected experience, used to plan subsequent interactions, and then updated with the newly collected trajectories. This gives the model the opportunity to progressively improve its understanding of the states encountered during planning.
@@ -151,6 +154,8 @@ We compare intrinsic reward mechanisms under the Method 2 architecture.
 The collision reward directly encourages pusher–object interactions. Compared with whole-frame pixel change, it targets transitions that may carry more information about object displacement, rotation and contact-dependent dynamics.
 
 *Hypothesis:* task-relevant curiosity provides a more effective learning signal than generic visual novelty in manipulation environments.
+
+> **Code:** [`rewards.py`](oewm/exploration/rewards.py) (`none`, `pixel_change`, `collisions`) · [`rnd.py`](oewm/exploration/rnd.py) · [`coverage.py`](oewm/analysis/coverage.py) · experiment [`experiments/pusht_intrinsic.yaml`](experiments/pusht_intrinsic.yaml)
 
 ### Finding 5: Mixed exploration could improve DreamerV3 performance
 
@@ -196,8 +201,12 @@ We introduce **selective imagination masking** to investigate whether separating
 | Mixed exploration, no masking | 30 |
 | Mixed exploration + selective masking | 36 (+20%) |
 
+**Mechanism.** Every environment is tagged with an `is_explore` flag that is stored in the replay buffer. The world-model loss uses all replayed data unchanged. In the actor-critic update, imagined rollouts that start from exploratory states get zero weight in the actor loss (mode `actor`), or in both the actor and critic losses (mode `actor_critic`). The remaining weights are renormalised so the effective learning rate is unchanged.
+
+> **Code:** [`dreamerv3_explore/masking.py`](dreamerv3_explore/masking.py) (DreamerV3 integration in [`dreamerv3_explore/README.md`](dreamerv3_explore/README.md#3-selective-imagination-masking-finding-6))
+
 > [!NOTE]
-> The exact masking mechanism and its effect must still be verified against the implementation (see [Implementation Status](#implementation-status)).
+> The effect of masking has not been measured yet; the values above are projections.
 
 ### Finding 7: Exploration may exhibit an inverted-U relationship with performance
 
@@ -215,6 +224,8 @@ We vary the proportion of exploratory environments.
 *All values projected.* These targets suggest that moderate exploration (about 50% among the tested settings) may balance experience diversity and policy-directed learning better than too little or too much exploration. We also hypothesize that selective masking becomes **more valuable as the exploratory fraction grows** (projected gap: +3 at 25%, +6 at 50%, +10 at 75%).
 
 Effective exploration is not simply about maximizing novelty, but about balancing experience diversity with downstream policy learning.
+
+> **Code:** `assign_modes(explore_fraction=…)` in [`mixed_batch.py`](dreamerv3_explore/mixed_batch.py) · sweep [`sweep_breakout.sh`](dreamerv3_explore/sweep_breakout.sh)
 
 ### Finding 8: Task-relevant interaction coverage may matter more than dataset size alone
 
@@ -234,6 +245,8 @@ We hypothesize that the **proportion and diversity of meaningful physical intera
 **2. Contact-dependent prediction error.** Compare latent prediction error on contact transitions against free-motion transitions. Target: a contact-to-free-motion error ratio of about **3.0 for random-data training, decreasing toward 1.5 with collision-based exploration** — evidence that interaction-aware collection improves modelling of physically important transitions.
 
 **3. Controlled dataset comparisons.** Build offline training subsets that vary size and contact coverage independently (equal size / different coverage, and similar coverage / different size). Test whether datasets with comparable interaction coverage reach similar planning success, using an exploratory equivalence margin of **5 percentage points**. Also examine the diversity of contact locations, angles, object orientations and resulting object motion, rather than treating all contacts as equally informative.
+
+> **Code:** [`analysis/coverage.py`](oewm/analysis/coverage.py) (coverage + contact diversity) · [`analysis/prediction_error.py`](oewm/analysis/prediction_error.py) (contact vs free error) · [`analysis/subsets.py`](oewm/analysis/subsets.py) + [`scripts/coverage_study.py`](scripts/coverage_study.py) (controlled subsets) · [`analysis/stats.py`](oewm/analysis/stats.py) (Pearson, OLS, TOST equivalence)
 
 ## Overall Research Conclusion
 
@@ -257,19 +270,38 @@ Figures are generated from the values in [`docs/figures/make_figures.py`](docs/f
 
 ## Implementation Status
 
-| Component | Status in this repo | Location |
+All components needed for the findings are implemented. **No experiments have been run with this code yet.** Every number above is a published baseline, a preliminary estimate or a projection.
+
+| Component | Finding | Location |
 |---|---|---|
-| PushT / Atari envs with state snapshot & restore | Implemented | [`oewm/envs/`](oewm/envs/) |
-| Action scorer (optimal + exploratory action) | Implemented | [`oewm/exploration/action_scorer.py`](oewm/exploration/action_scorer.py) |
-| Tree-based local search | Implemented | [`oewm/exploration/tree_search.py`](oewm/exploration/tree_search.py) |
-| Intrinsic rewards: collision, whole-frame & region pixel change | Implemented | [`oewm/exploration/rewards.py`](oewm/exploration/rewards.py) |
-| DINOv2 + ViT latent world model, CEM-MPC planner | Implemented | [`oewm/models/`](oewm/models/), [`oewm/planning/cem.py`](oewm/planning/cem.py) |
-| Method 2 iterative training + planning | Implemented | [`scripts/iterative_train.py`](scripts/iterative_train.py) |
-| DreamerV3 32-env mixed exploration | Implemented (driver patch) | [`dreamerv3_explore/`](dreamerv3_explore/) |
-| Neural action scorer | Planned | — |
-| Random Network Distillation baseline | Planned | — |
-| Selective imagination masking | Planned (policy mask helper only) | [`dreamerv3_explore/driver_override.py`](dreamerv3_explore/driver_override.py) |
-| Contact coverage & contact-vs-free prediction-error analysis | Planned (contact counts are logged by the PushT env) | — |
+| PushT / Atari / ToyPush envs with state snapshot & restore | all | [`oewm/envs/`](oewm/envs/) |
+| Action scorer (optimal + exploratory action) | 1, 2 | [`oewm/exploration/action_scorer.py`](oewm/exploration/action_scorer.py) |
+| Tree-based local search | 2 | [`oewm/exploration/tree_search.py`](oewm/exploration/tree_search.py) |
+| Neural action scorer (distilled from logged lookahead scores, top-k verified) | 2, 3 | [`oewm/exploration/neural_scorer.py`](oewm/exploration/neural_scorer.py), [`scripts/train_scorer.py`](scripts/train_scorer.py) |
+| Intrinsic rewards: none, whole-frame / region pixel change, collisions | 4 | [`oewm/exploration/rewards.py`](oewm/exploration/rewards.py) |
+| Random Network Distillation | 4 | [`oewm/exploration/rnd.py`](oewm/exploration/rnd.py) |
+| DINOv2 + ViT latent world model, CEM-MPC planner | all | [`oewm/models/`](oewm/models/), [`oewm/planning/cem.py`](oewm/planning/cem.py) |
+| Method 2 iterative training + planning (optional neural scorer) | 3 | [`scripts/iterative_train.py`](scripts/iterative_train.py) |
+| DreamerV3 32-env mixed exploration, configurable exploration fraction | 5, 7 | [`dreamerv3_explore/`](dreamerv3_explore/) |
+| Selective imagination masking | 6 | [`dreamerv3_explore/masking.py`](dreamerv3_explore/masking.py) |
+| Contact coverage and contact diversity | 4, 8 | [`oewm/analysis/coverage.py`](oewm/analysis/coverage.py) |
+| Contact vs free-motion prediction error | 8 | [`oewm/analysis/prediction_error.py`](oewm/analysis/prediction_error.py) |
+| Controlled size × coverage subsets | 8 | [`oewm/analysis/subsets.py`](oewm/analysis/subsets.py), [`scripts/coverage_study.py`](scripts/coverage_study.py) |
+| Multi-seed experiment runner, mean ± std, Pearson / OLS / TOST | protocol | [`oewm/experiment.py`](oewm/experiment.py), [`scripts/run_experiments.py`](scripts/run_experiments.py), [`scripts/analyze_results.py`](scripts/analyze_results.py) |
+
+The DreamerV3 components plug into the official DreamerV3 code through small patches (see [`dreamerv3_explore/README.md`](dreamerv3_explore/README.md)). Attribute names may need adapting to the DreamerV3 version you check out.
+
+## Reproducing the Findings
+
+| Finding | Command | Output |
+|---|---|---|
+| 2, 3 — method comparison | `python scripts/run_experiments.py experiments/pusht_methods.yaml` | `runs/experiments/pusht_methods/results.csv` |
+| 4 — intrinsic rewards | `python scripts/run_experiments.py experiments/pusht_intrinsic.yaml` | `runs/experiments/pusht_intrinsic/results.csv` |
+| 5, 6, 7 — Breakout | `bash dreamerv3_explore/sweep_breakout.sh` then `python -m dreamerv3_explore.collect_scores runs/dreamer` | `runs/dreamer/results.csv` |
+| 8 — controlled subsets | `python scripts/coverage_study.py experiments/pusht_coverage.yaml` (after 2–4) | `runs/experiments/pusht_coverage/results.csv` |
+| 8 — statistics | `python scripts/analyze_results.py runs/experiments/*/results.csv --finding8` | `report.md`, `summary.csv`, `finding8.json` |
+
+Each results row records success rate, return, total transitions, contact coverage, contact diversity, contact/free prediction error, and training and evaluation wall-clock time for one (variant, seed). `analyze_results.py` aggregates mean ± std over seeds and writes a Markdown report. Interrupted sweeps resume automatically: runs that already have a results row are skipped.
 
 ## Repository Structure
 
@@ -278,21 +310,34 @@ Figures are generated from the values in [`docs/figures/make_figures.py`](docs/f
 ├── configs/
 │   ├── pusht.yaml               # PushT: DINOv2 ViT-S/14 encoder, goal-image CEM planning
 │   ├── atari_breakout.yaml      # Breakout: region pixel-change exploration, reward-head planning
-│   └── debug.yaml               # tiny CNN-encoder config for a quick end-to-end check
+│   └── debug.yaml               # ToyPush env + small CNN encoder: end-to-end check on CPU
+├── experiments/                 # variant x seed definitions for Findings 2-4 and 8
 ├── oewm/                        # CuriosityWM Python package
-│   ├── envs/                    # PushT + Atari wrappers with simulator snapshot/restore
-│   ├── exploration/             # rewards, action scorer, tree-based local search
+│   ├── envs/                    # PushT, Atari and ToyPush wrappers with snapshot/restore
+│   ├── exploration/
+│   │   ├── action_scorer.py     # lookahead action scorer (optimal + exploratory)
+│   │   ├── tree_search.py       # tree-based local search; trajectories with contacts/states
+│   │   ├── rewards.py           # optimal and intrinsic rewards (none, pixel change, collisions)
+│   │   ├── rnd.py               # Random Network Distillation
+│   │   ├── neural_scorer.py     # learned action scorer
+│   │   └── score_log.py         # logged lookahead scores (training data for the scorer)
 │   ├── data/                    # online collector (Method 1) + trajectory dataset
 │   ├── models/                  # DINOv2 encoder, frame-causal ViT predictor, world model
 │   ├── planning/cem.py          # CEM planner in latent space + MPC loop
-│   ├── trainer.py               # training loop, checkpoints, CSV logs
-│   └── utils.py
+│   ├── analysis/                # coverage, contact prediction error, subsets, statistics
+│   ├── experiment.py            # multi-seed experiment orchestration
+│   └── trainer.py               # training loop, checkpoints, CSV logs
 ├── scripts/
 │   ├── collect_data.py          # Method 1: exploratory data collection
-│   ├── train_wm.py              # Method 1: train the world model
-│   ├── plan.py                  # evaluate with CEM-MPC, save GIFs
-│   └── iterative_train.py       # Method 2: alternate training and planning
-├── dreamerv3_explore/           # mixed exploration batch for DreamerV3
+│   ├── train_wm.py              # train the world model
+│   ├── train_scorer.py          # train the neural action scorer
+│   ├── plan.py                  # CEM-MPC evaluation (50 episodes per seed)
+│   ├── iterative_train.py       # Method 2: alternate training and planning
+│   ├── run_experiments.py       # run an experiments/*.yaml sweep
+│   ├── coverage_study.py        # Finding 8 controlled subsets
+│   ├── analyze_dataset.py       # coverage / prediction error of a dataset
+│   └── analyze_results.py       # mean ± std, Pearson, OLS, equivalence tests
+├── dreamerv3_explore/           # DreamerV3: mixed exploration, masking, sweep, log parsing
 ├── docs/
 │   ├── figures/                 # result figures (SVG) + make_figures.py
 │   ├── images/, gifs/, videos/  # method diagrams and qualitative rollouts
@@ -321,10 +366,14 @@ pip install -e .
 
 ### Quick sanity check (CPU)
 
+Uses the pure-numpy ToyPush environment and a small CNN encoder, so no simulator or weight downloads are needed:
+
 ```bash
-python scripts/collect_data.py --config configs/debug.yaml
-python scripts/train_wm.py     --config configs/debug.yaml
-python scripts/plan.py         --config configs/debug.yaml --ckpt runs/debug/checkpoints/best.pt
+python scripts/collect_data.py    --config configs/debug.yaml --log-scores
+python scripts/train_wm.py        --config configs/debug.yaml
+python scripts/plan.py            --config configs/debug.yaml --ckpt runs/debug/checkpoints/best.pt
+python scripts/iterative_train.py --config configs/debug.yaml run_dir=runs/debug_m2   # Method 2 + neural scorer
+python scripts/analyze_dataset.py --data runs/debug/data/explore --ckpt runs/debug/checkpoints/best.pt
 ```
 
 ### Method 1 — Online exploratory world model
@@ -341,7 +390,7 @@ python scripts/train_wm.py     --config configs/atari_breakout.yaml
 python scripts/plan.py         --config configs/atari_breakout.yaml --ckpt runs/breakout/checkpoints/best.pt
 ```
 
-Pick the intrinsic reward with `collect.explore_reward=…`: `collisions`, `collisions_plus_motion` (PushT) or `pixel_change_{upper,middle,lower,full}` (Atari).
+Pick the intrinsic reward with `collect.explore_reward=…`: `none`, `pixel_change`, `rnd`, `collisions`, `collisions_plus_motion` (PushT) or `pixel_change_{upper,middle,lower,full}` (Atari). Use `collect.mode=random` for the random-data baseline.
 
 ### Method 2 — Iterative training and planning
 
@@ -352,6 +401,15 @@ python scripts/iterative_train.py --config configs/pusht.yaml --skip-collect   #
 
 Per-iteration returns and losses are written to `runs/pusht/iterative_history.json`.
 
+**Neural action scorer.** With `iterative.neural_scorer=true`, the lookahead scores from data collection are logged and the scorer is retrained after every iteration. It is then used for that iteration's exploration. To train and use it on its own:
+
+```bash
+python scripts/collect_data.py --config configs/pusht.yaml --log-scores        # -> runs/pusht/scorer_logs/
+python scripts/train_scorer.py --config configs/pusht.yaml                     # -> checkpoints/scorer/scorer.pt
+python scripts/collect_data.py --config configs/pusht.yaml collect.scorer=neural \
+    collect.scorer_ckpt=runs/pusht/checkpoints/scorer/scorer.pt
+```
+
 ### Mixed exploration in DreamerV3
 
 ```bash
@@ -359,7 +417,8 @@ Per-iteration returns and losses are written to `runs/pusht/iterative_history.js
 python -m dreamerv3_explore.demo_mixed_batch --envs 32 --steps 500 --gif-dir runs/dreamer_demo
 
 # full training: clone + patch the official DreamerV3 (see dreamerv3_explore/README.md), then
-DREAMER_DIR=external/dreamerv3 STEPS=1e5 bash dreamerv3_explore/run_breakout.sh
+DREAMER_DIR=external/dreamerv3 STEPS=1e5 EXPLORE_FRACTION=0.5 MASK=actor SEED=0 \
+  bash dreamerv3_explore/run_breakout.sh
 ```
 
 ### Config overrides and outputs
@@ -370,7 +429,9 @@ Every script accepts `key.subkey=value` overrides, e.g. `train.epochs=20 model.e
 |---|---|
 | `runs/<env>/data/explore/*_opt.npz`, `*_subNNN.npz` | optimal and exploratory trajectories |
 | `runs/<env>/checkpoints/{best,last}.pt`, `train_log.csv` | world-model checkpoints and losses |
-| `runs/<env>/eval/*.gif`, `results.json` | planning rollouts and metrics |
+| `runs/<env>/eval/*.gif`, `results.json` | planning rollouts, success rate, returns |
+| `runs/<env>/scorer_logs/`, `checkpoints/scorer/` | neural action scorer training data and checkpoints |
+| `runs/experiments/<name>/results.csv`, `report.md` | one row per (variant, seed); aggregated report |
 
 ## References
 

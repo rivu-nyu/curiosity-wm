@@ -13,7 +13,11 @@ def make_env(cfg: dict) -> SnapshotEnv:
         from .atari import AtariEnv
 
         return AtariEnv(**kwargs)
-    raise ValueError(f"Unknown env {cfg['name']!r} (expected 'pusht' or 'atari')")
+    if name == "toy":
+        from .toy import ToyPushEnv
+
+        return ToyPushEnv(**kwargs)
+    raise ValueError(f"Unknown env {cfg['name']!r} (expected 'pusht', 'atari' or 'toy')")
 
 
 __all__ = ["SnapshotEnv", "make_env"]

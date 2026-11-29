@@ -1,13 +1,16 @@
-# Tiny, fast sanity-check config: small CNN encoder (no DINOv2 download), few episodes.
+# Tiny, fast sanity-check config: pure-numpy ToyPush env (no gym-pusht), small CNN encoder
+# (no DINOv2 download), few episodes. Runs end-to-end on CPU.
 seed: 0
 run_dir: runs/debug
 
 env:
-  name: pusht
+  name: toy
   img_size: 64
   max_episode_steps: 60
 
 collect:
+  mode: explore
+  scorer: lookahead
   n_episodes: 3
   max_steps: 60
   optimal_reward: pusht_optimal
@@ -59,4 +62,16 @@ iterative:
   initial_epochs: 1
   epochs_per_iter: 1
   plan_episodes: 1
-  explore_episodes: 0
+  explore_episodes: 1
+  neural_scorer: true
+
+neural_scorer:
+  img_size: 32
+  epochs: 2
+  batch_size: 16
+  lr: 1.0e-3
+  n_proposals: 12
+  verify_topk: 2
+
+analysis:
+  max_batches: 5

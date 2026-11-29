@@ -1,0 +1,25 @@
+# Finding 2 / 3: PushT method comparison (README "PushT planning success rate" table).
+# The published DINO-WM expert-data baseline (90%) is cited, not re-run here.
+name: pusht_methods
+base_config: configs/pusht.yaml
+run_root: runs/experiments/pusht_methods
+seeds: [0, 1, 2]
+eval_episodes: 50                 # per seed, reporting protocol
+# eval_data: [runs/eval_data]     # optional fixed held-out set for the prediction-error analysis
+
+variants:
+  offline_random:                 # DINO-WM trained on random-action data
+    pipeline: method1
+    overrides: [collect.mode=random]
+  method1_greedy:                 # greedy action scorer, no tree search
+    pipeline: method1
+    overrides: [collect.use_tree_search=false, collect.explore_reward=collisions]
+  method1_tree_collision:         # + tree-based local search + collision reward
+    pipeline: method1
+    overrides: [collect.use_tree_search=true, collect.explore_reward=collisions]
+  method2:                        # iterative training and planning
+    pipeline: method2
+    overrides: [collect.explore_reward=collisions]
+  method2_neural_scorer:          # + neural action scorer
+    pipeline: method2
+    overrides: [collect.explore_reward=collisions, iterative.neural_scorer=true]
