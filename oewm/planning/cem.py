@@ -113,7 +113,8 @@ class MPCRunner:
     @torch.no_grad()
     def run_episode(self, seed: int, max_steps: int = 300, reset: bool = True,
                     goal_frame: Optional[np.ndarray] = None,
-                    success_fn: Optional[Callable[[dict], bool]] = None) -> Dict:
+                    success_fn: Optional[Callable[[dict], bool]] = None,
+                    success_check: str = "step", exec_steps: Optional[int] = None) -> Dict:
         """Closed-loop MPC episode.
 
         reset:      reset the env with ``seed`` (False: start from the env's current state,
@@ -122,7 +123,12 @@ class MPCRunner:
         success_fn: ``info -> bool``; the episode ends as soon as it returns True
                     (default: the env's ``is_success`` flag at the end of the episode).
         max_steps:  execution budget in environment steps.
+        success_check: "step"  - test ``success_fn`` after every environment step;
+                       "chunk" - test it only after each executed plan chunk (DINO-WM's MPC
+                                 evaluates the reached state after every ``n_taken_actions``).
+        exec_steps: world-model steps executed per plan (default: the runner's ``exec_steps``).
         """
+        n_exec = self.exec_steps if exec_steps is None else exec_steps
         env, fs, H = self.env, self.p.frameskip, self.wm.num_hist
         if reset:
             obs, info0 = env.reset(seed=seed)
@@ -147,7 +153,7 @@ class MPCRunner:
                 if ha else torch.zeros(1, 0, fs * env.wm_action_dim, device=self.p.device)
             plan, _ = self.p.plan(z_hist, ha_t, z_goal)
             plan = plan.cpu().numpy()
-            for k in range(min(self.exec_steps, len(plan))):
+            for k in range(min(n_exec, len(plan))):
                 wm_a = plan[k]
                 for j in range(fs):
                     a_vec = wm_a[j * env.wm_action_dim : (j + 1) * env.wm_action_dim]
@@ -161,7 +167,7 @@ class MPCRunner:
                     frames.append(obs)
                     total += r
                     t += 1
-                    if success_fn is not None and success_fn(info):
+                    if success_fn is not None and success_check == "step" and success_fn(info):
                         reached = True
                     done = reached or term or trunc or t >= max_steps
                     if done:
@@ -170,6 +176,9 @@ class MPCRunner:
                 wm_actions.append(np.concatenate(enc_actions[-fs:]) if len(enc_actions) >= fs else wm_a)
                 if done:
                     break
+            if success_fn is not None and success_check == "chunk" and not reached and success_fn(info):
+                reached = True
+                done = True
         return {
             "return": total,
             "length": t,

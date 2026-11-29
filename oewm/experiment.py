@@ -18,7 +18,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
 
 RESULT_FIELDS = [
-    "experiment", "variant", "pipeline", "seed", "success_rate", "mean_return", "transitions",
+    "experiment", "variant", "pipeline", "seed", "success_rate", "mean_return", "eval_protocol", "eval_seed",
+    "eval_episodes", "goal_horizon_env_steps", "goal_source", "planner_horizon_wm_steps", "budget_env_steps",
+    "transitions",
     "contact_transitions", "contact_coverage", "contact_diversity", "contact_error", "free_error",
     "contact_to_free_ratio", "train_seconds", "eval_seconds", "run_dir",
 ]
@@ -116,15 +118,24 @@ def run_variant(exp: dict, variant: str, spec: dict, seed: int, results_path: st
 
     ckpt = final_checkpoint(run_dir, pipeline)
     eval_dir = os.path.join(run_dir, "eval")
-    run_script("plan.py", ["--config", config, "--ckpt", ckpt, "--device", device, "--seed", str(seed),
-                           "--episodes", str(exp.get("eval_episodes", 50)), "--out", eval_dir, *overrides], log)
+    plan_args = ["--config", config, "--ckpt", ckpt, "--device", device, "--seed", str(seed), "--out", eval_dir]
+    if exp.get("eval_episodes"):
+        plan_args += ["--episodes", str(exp["eval_episodes"])]
+    run_script("plan.py", [*plan_args, *overrides], log)
     with open(os.path.join(eval_dir, "results.json")) as f:
         ev = json.load(f)
 
     cfg = load_config(config, overrides)
+    details = ev.get("protocol_details", {})
     row = {
         "experiment": exp.get("name", ""), "variant": variant, "pipeline": pipeline, "seed": seed,
-        "success_rate": ev["success_rate"], "mean_return": ev["mean_return"],
+        "success_rate": ev["success_rate"], "mean_return": "" if ev.get("mean_return") is None else ev["mean_return"],
+        "eval_protocol": ev.get("eval_protocol", ""), "eval_seed": ev.get("eval_seed", ""),
+        "eval_episodes": ev.get("episodes", ""),
+        "goal_horizon_env_steps": details.get("goal_horizon_env_steps", ""),
+        "goal_source": details.get("goal_source", ""),
+        "planner_horizon_wm_steps": details.get("planner_horizon_wm_steps", ""),
+        "budget_env_steps": details.get("budget_env_steps", ""),
         "train_seconds": round(train_seconds, 1), "eval_seconds": round(ev["eval_seconds"], 1), "run_dir": run_dir,
     }
     data_for_cov = spec.get("data")

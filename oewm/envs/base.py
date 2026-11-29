@@ -75,5 +75,11 @@ class SnapshotEnv(abc.ABC):
         """Optional goal image for goal-conditioned planning (PushT)."""
         return None
 
+    def set_state(self, state: np.ndarray) -> Tuple[np.ndarray, Dict[str, Any]]:
+        """Place the simulator in a low-dimensional state (PushT: agent_x, agent_y, block_x,
+        block_y, block_angle) with zero velocities; returns (obs, info). Needed for
+        dataset-goal evaluation (DINO-WM protocol)."""
+        raise NotImplementedError(f"{type(self).__name__} does not support set_state")
+
     def close(self) -> None:
         pass

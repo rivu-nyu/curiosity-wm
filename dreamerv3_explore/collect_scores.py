@@ -21,7 +21,9 @@ import re
 
 import numpy as np
 
-NAME = re.compile(r"breakout_f(?P<fraction>[\d.]+)_(?P<mask>none|soft|hard)_(?P<regions>nohud|hud|whole)_s(?P<seed>\d+)")
+NAME = re.compile(r"breakout_(?:(?P<protocol>atari100k)_)?f(?P<fraction>[\d.]+)_(?P<mask>none|soft|hard)"
+                  r"_(?P<regions>nohud|hud|whole)_s(?P<seed>\d+)")
+PROTOCOL_KEYS = ["protocol", "steps", "envs", "train_ratio", "repeat", "sticky", "actions", "gray"]
 
 
 def read_scores(logdir: str, key: str, budget: float):
@@ -60,14 +62,23 @@ def main():
             continue
         frac, mask, regions = float(m["fraction"]), m["mask"], m["regions"]
         variant = "vanilla" if frac == 0 else f"explore{int(frac * 100)}_{regions}_{mask}"
+        if m["protocol"]:
+            variant = f"{m['protocol']}_{variant}"
+        proto = {}
+        pfile = os.path.join(d, "curiositywm_protocol.json")
+        if os.path.exists(pfile):
+            with open(pfile) as f:
+                proto = json.load(f)
         rows.append({
             "experiment": "breakout", "variant": variant, "pipeline": "dreamerv3", "seed": int(m["seed"]),
             "success_rate": "", "mean_return": float(np.mean(scores[-args.last:])), "run_dir": d,
+            **{f"protocol_{k}" if k != "protocol" else "eval_protocol": proto.get(k, "") for k in PROTOCOL_KEYS},
         })
         print(f"{variant:28s} seed={m['seed']}  return(last {args.last})={rows[-1]['mean_return']:.2f}  episodes={len(scores)}")
 
     out = args.out or os.path.join(args.root, "results.csv")
-    fields = ["experiment", "variant", "pipeline", "seed", "success_rate", "mean_return", "run_dir"]
+    fields = ["experiment", "variant", "pipeline", "seed", "success_rate", "mean_return", "eval_protocol",
+              *[f"protocol_{k}" for k in PROTOCOL_KEYS if k != "protocol"], "run_dir"]
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()

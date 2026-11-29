@@ -15,6 +15,7 @@ Usage inside ``embodied/core/driver.py`` (see dreamerv3_explore/README.md):
 """
 from __future__ import annotations
 
+import os
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -46,10 +47,12 @@ class DriverActionOverride:
     """Replace ``acts['action'][i]`` for exploration envs according to :func:`assign_modes`."""
 
     def __init__(self, envs: Optional[Sequence] = None, num_envs: Optional[int] = None,
-                 num_actions: int = 18, action_key: str = "action", seed: int = 0,
+                 num_actions: Optional[int] = None, action_key: str = "action", seed: int = 0,
                  modes: Optional[Sequence[str]] = None, explore_fraction: Optional[float] = None,
                  regions: Optional[str] = None):
         n = num_envs if num_envs is not None else len(envs)
+        if num_actions is None:  # 18 for actions=all, 4 for Breakout's minimal set (run_breakout.sh exports it)
+            num_actions = int(os.environ.get("CURIOSITYWM_NUM_ACTIONS", 18))
         if explore_fraction is None:
             explore_fraction = explore_fraction_from_env()  # CURIOSITYWM_EXPLORE_FRACTION
         self.modes: List[str] = (list(modes) if modes is not None

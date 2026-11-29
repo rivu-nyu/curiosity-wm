@@ -8,6 +8,8 @@
 #   0.5      hud    none   mixed exploration including HUD            (F6, F9)
 #   0.5      whole  none   whole-frame pixel change                   (F9)
 #   0.25/0.75 nohud none|hard  exploration-fraction ablation          (F8)
+# PROTOCOL=internal (default) or PROTOCOL=atari100k is passed through to run_breakout.sh;
+# every run writes its exact settings to <logdir>/curiositywm_protocol.json.
 # Afterwards: python -m dreamerv3_explore.collect_scores runs/dreamer
 set -euo pipefail
 SEEDS="${SEEDS:-0 1 2}"

@@ -115,6 +115,29 @@ class PushTEnv(SnapshotEnv):
         self._last_obs = state["obs"]
         self._last_info = state["info"]
 
+    def set_state(self, state):
+        """Set [agent_x, agent_y, block_x, block_y, block_angle] with zero velocities.
+
+        Uses gym-pusht's ``reset(options={"reset_to_state": ...})`` (the same state layout DINO-WM
+        uses); falls back to writing the pymunk bodies directly for older gym-pusht versions.
+        """
+        state = np.asarray(state, dtype=np.float64)
+        try:
+            obs, info = self.env.reset(options={"reset_to_state": state})
+        except TypeError:
+            u = self._u
+            u.agent.position, u.agent.velocity = tuple(state[0:2]), (0.0, 0.0)
+            u.block.position, u.block.velocity = tuple(state[2:4]), (0.0, 0.0)
+            u.block.angle, u.block.angular_velocity = float(state[4]), 0.0
+            u.space.reindex_shapes_for_body(u.agent)
+            u.space.reindex_shapes_for_body(u.block)
+            frame = u.get_obs()["pixels"] if hasattr(u, "get_obs") else self.env.render()
+            obs, info = {"pixels": frame, "agent_pos": state[0:2]}, {}
+        self._t = 0
+        self._last_obs = self._frame(obs)
+        self._last_info = self._augment_info(info, obs if isinstance(obs, dict) else {})
+        return self._last_obs, self._last_info
+
     def sample_action(self, rng: np.random.Generator):
         return rng.uniform(0.0, WORKSPACE, size=2).astype(np.float32)
 

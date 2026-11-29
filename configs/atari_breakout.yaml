@@ -61,6 +61,9 @@ plan:
   max_steps: 2000
   eval_episodes: 5
 
+eval:
+  protocol: env_target     # Atari: plan for predicted reward over a full episode (no goal images)
+
 iterative:
   iterations: 5
   initial_epochs: 50

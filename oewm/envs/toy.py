@@ -120,6 +120,14 @@ class ToyPushEnv(SnapshotEnv):
         self._last_obs = state["obs"]
         self._last_info = state["info"]
 
+    def set_state(self, state):
+        state = np.asarray(state, dtype=np.float64)
+        if not self.s:
+            self.reset(seed=0)
+        self.s.update(agent=state[0:2].copy(), block=state[2:4].copy(), angle=float(state[4]), t=0)
+        self._last_obs, self._last_info = self._obs(), self._info()
+        return self._last_obs, self._last_info
+
     def sample_action(self, rng: np.random.Generator):
         return rng.uniform(0.0, WORKSPACE, size=2).astype(np.float32)
 

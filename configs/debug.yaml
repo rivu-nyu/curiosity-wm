@@ -57,6 +57,14 @@ plan:
   max_steps: 30
   eval_episodes: 1
 
+eval:
+  protocol: goal_horizon
+  goal_horizon: 10         # multiple of model.frameskip (2)
+  goal_source: rollout     # no held-out goal data needed for the CPU check
+  episodes: 1
+  max_chunks: 2
+  planner: {num_samples: 32, topk: 4, iters: 2}
+
 iterative:
   iterations: 1
   initial_epochs: 1

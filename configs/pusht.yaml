@@ -59,6 +59,22 @@ plan:                      # CEM-MPC in latent space
   max_steps: 300
   eval_episodes: 50        # per seed (reporting protocol)
 
+eval:                      # evaluation protocol for reported PushT success (Findings 1-4, 10)
+  protocol: goal_horizon   # goal_horizon (DINO-WM goal reaching) | env_target (full task, gym-pusht is_success)
+  goal_horizon: 25         # env steps to the goal = DINO-WM goal_H 5 x frameskip 5
+  goal_source: dataset     # dataset (DINO-WM goal_source: dset) | rollout (reference behaviour)
+  goal_data: runs/heldout/goals   # held-out trajectories with states + actions, e.g. the converted
+                                  # DINO-WM validation split (scripts/convert_dino_wm_pusht.py)
+  episodes: 50             # DINO-WM n_evals
+  seed: 99                 # DINO-WM plan seed; the training seed is added per run
+  exec_steps: null         # WM steps executed per plan; null -> goal_H (DINO-WM n_taken_actions)
+  planner_horizon: match_goal  # match_goal (DINO-WM: CEM horizon = goal_H) | fixed (plan.horizon)
+  success_check: chunk     # check success after each executed chunk (DINO-WM MPC) | step
+  max_chunks: 2            # executed chunks before an episode counts as failed
+  pos_tol: 20.0            # DINO-WM eval_state: ||agent+block position error|| < 20
+  angle_tol_rad: 0.3490658503988659   # DINO-WM eval_state: block angle error < pi / 9
+  planner: {num_samples: 300, topk: 30, iters: 30}   # DINO-WM CEM (num_samples, topk, opt_steps)
+
 iterative:                 # Method 2: alternate training and planning
   iterations: 5
   initial_epochs: 50

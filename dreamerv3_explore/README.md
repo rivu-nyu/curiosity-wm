@@ -56,7 +56,7 @@ from dreamerv3_explore import DriverActionOverride
 # (b) in Driver.__init__, after self.envs / self.length are created
 self._override = DriverActionOverride(
     envs=None if self.parallel else self.envs,   # greedy modes need in-process envs
-    num_envs=self.length, num_actions=18)
+    num_envs=self.length)                        # action count from CURIOSITYWM_NUM_ACTIONS
 
 # (c) in Driver._step, right after the policy call
 acts, outs, self.carry = self.policy(self.carry, obs, **self.kwargs)
@@ -125,8 +125,21 @@ DREAMER_DIR=external/dreamerv3 STEPS=1e5 EXPLORE_FRACTION=0.5 REGIONS=nohud MASK
   bash dreamerv3_explore/run_breakout.sh
 ```
 
-`run_breakout.sh` runs `dreamerv3/main.py --configs atari --task atari_breakout
---env.atari.actions all --run.envs 32`. `STEPS` is the agent-step budget **summed over all
+`run_breakout.sh` passes every score-relevant setting explicitly and writes them to
+`<logdir>/curiositywm_protocol.json`. `PROTOCOL` selects the base preset:
+
+| Setting | `internal` (our reproduction) | `atari100k` (published DreamerV3 protocol) |
+|---|---|---|
+| DreamerV3 preset / task | `atari` / `atari_breakout` | `atari100k` / `atari100k_breakout` |
+| Train ratio | 32 | 256 |
+| Sticky actions | on | off |
+| Action set | all 18 | needed (4 for Breakout) |
+| Observation | 96×96 grayscale | 64×64 colour |
+| Action repeat / no-ops | 4 / 30 | 4 / 30 |
+| Environments | 32 | 32 (published: 1) |
+
+The only remaining difference from the published Atari 100k protocol under
+`PROTOCOL=atari100k` is the 32 parallel environments that mixed exploration needs. `STEPS` is the agent-step budget **summed over all
 32 environments** (reporting protocol: 100k). The exploration fraction and mask mode are
 passed to the patched code through `CURIOSITYWM_EXPLORE_FRACTION`, `CURIOSITYWM_REGIONS`,
 `CURIOSITYWM_MASK` and `CURIOSITYWM_SOFT_ALPHA`.
