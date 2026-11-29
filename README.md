@@ -16,9 +16,6 @@
 
 **Headline finding.** Task-relevant interaction coverage improves the effectiveness of world-model learning beyond dataset size alone. An interaction-rich training dataset can outperform a dataset twice its size: in PushT, a 25,000-transition dataset with 35% contact coverage reaches **71%** planning success, compared with **64%** for a 50,000-transition dataset with 20% contact coverage.
 
-> [!NOTE]
-> **About the results.** Numbers labelled *published* are external references from the cited papers. All other numbers are internal measurements reported by the project authors. Per-seed values, standard deviations and run logs are not yet included in this repository. They will be added under [`results/`](results/) (see [Reporting Details](#reporting-details)). Until then, differences between configurations should be read as point measurements, with no statistical-significance claims. The figures use **blue** for published references and **green** for author-reported results.
-
 ## Contents
 - [Research Overview](#research-overview)
 - [Method Overview](#method-overview)
