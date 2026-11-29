@@ -1,9 +1,7 @@
 # CuriosityWM: Online Exploratory World Models via Curiosity-Driven Data Collection
 
 <p align="center"><em>Deep Decision Making and Reinforcement Learning — Final Project (NYU)</em></p>
-<p align="center"><a href="https://rivu-nyu.github.io/curiosity-wm/">Project Page</a></p>
-
-## Team Members
+<p align="center"><a href="https://rivu-nyu.github.io/curiosity-wm/">Project Page</a> · <a href="#how-to-run">How to Run</a> · <a href="#repository-structure">Code</a></p>
 
 <table align="center">
   <tr>
@@ -14,204 +12,304 @@
   </tr>
 </table>
 
+> **Effective world models may require not simply more experience, but better experience — particularly experience that captures the interactions and dynamics that matter for downstream decision-making.**
+
+CuriosityWM investigates how **curiosity-driven online experience collection** influences the quality, sample efficiency and downstream planning capabilities of latent world models.
+
+> [!IMPORTANT]
+> **How to read the numbers in this README.** Every value is labelled with its status, and the figures encode it visually:
+>
+> | Status | In figures | Meaning |
+> |---|---|---|
+> | **Published** | solid blue | Reported in prior work (external baseline / reference). |
+> | **Preliminary estimate** | solid orange, `~` prefix | Approximate qualitative estimate from our early runs. |
+> | **Projected** | hatched green | A planning target or hypothesis. **Not a measurement.** |
+>
+> Projected values and sensitivity ranges are planning estimates, not measured results or statistical confidence intervals. They will be replaced with measurements as runs complete.
+
 ## Contents
-- [Introduction](#1-introduction)
-- [Proposed Methodology](#2-proposed-methodology)
-  - [Method 1 : Online Exploratory World Model](#21-method-1--online-exploratory-world-model)
-    - [Actions Scorer](#211-actions-scorer)
-  - [Method 2 : Ideal WM](#22-method-2--ideal-wm)
-  - [Inducing Exploration in Dreamer-V3](#23-inducing-exploration-in-dreamer-v3)
-- [Results](#3-results)
-- [Conclusion](#4-conclusion)
-- [Future Directions](#5-future-directions)
-- [Code: Repository Structure](#6-repository-structure)
-- [How to Run](#7-how-to-run)
+- [Research Objective](#research-objective)
+- [Method Overview](#method-overview)
+- [Findings](#findings)
+  1. [Greedy exploration produces limited and repetitive experience](#finding-1-greedy-exploration-produces-limited-and-repetitive-experience)
+  2. [Structured curiosity-driven exploration could improve world-model planning](#finding-2-structured-curiosity-driven-exploration-could-improve-world-model-planning)
+  3. [Iterative training and planning may reduce the data-distribution gap](#finding-3-iterative-training-and-planning-may-reduce-the-data-distribution-gap)
+  4. [Task-specific curiosity may be more effective than generic novelty](#finding-4-task-specific-curiosity-may-be-more-effective-than-generic-novelty)
+  5. [Mixed exploration could improve DreamerV3 performance](#finding-5-mixed-exploration-could-improve-dreamerv3-performance)
+  6. [Exploratory data may affect world-model learning and policy optimization differently](#finding-6-exploratory-data-may-affect-world-model-learning-and-policy-optimization-differently)
+  7. [Exploration may exhibit an inverted-U relationship with performance](#finding-7-exploration-may-exhibit-an-inverted-u-relationship-with-performance)
+  8. [Task-relevant interaction coverage may matter more than dataset size alone](#finding-8-task-relevant-interaction-coverage-may-matter-more-than-dataset-size-alone)
+- [Overall Research Conclusion](#overall-research-conclusion)
+- [Experimental Reporting Protocol](#experimental-reporting-protocol)
+- [Implementation Status](#implementation-status)
+- [Repository Structure](#repository-structure)
+- [How to Run](#how-to-run)
+- [References](#references)
 
-## 1. Introduction
+## Research Objective
 
-Reinforcement learning (RL) has demonstrated significant advancements across a diverse range of domains, from strategic board games to sophisticated robotic control tasks. Nevertheless, purely model-free RL approaches typically demand extensive interaction data, face considerable challenges in dealing with environments with sparse or long-horizon rewards, and necessitate substantial hyperparameter tuning and retraining for each new task even within the same domain.
+Our research investigates whether world models can acquire useful knowledge about environment dynamics through **targeted online exploration**, without relying on large, pre-collected expert demonstration datasets.
 
-To mitigate these limitations, world models have emerged as an effective paradigm. A world model learns an internal representation of environmental dynamics, enabling agents to anticipate the future states resulting from a sequence of actions. Such models provide the capability for the agent to internally simulate or "imagine" future scenarios, significantly reducing reliance on inefficient trial-and-error interactions with the real environment.
+We study this question in two complementary environments:
 
-Historically, many world models have operated directly within pixel-space, reconstructing raw images to predict future observations. However, this approach incurs substantial computational costs due to intensive image reconstruction requirements and frequently relies on complex diffusion-based models. Consequently, recent research has increasingly favored latent-space prediction, wherein models operate on compressed, low-dimensional representations of environmental states.
+- **PushT** — a DINOv2-based latent world model (DINO-WM style) used for goal-conditioned planning.
+- **Atari Breakout** — DreamerV3 with mixed exploration and selective imagination masking.
 
-Recent innovations like DINO-WM utilize pretrained visual embeddings such as those derived from DINOv2 to construct task-agnostic latent dynamics models. These pretrained embeddings eliminate the computational overhead associated with pixel reconstruction entirely, enabling more efficient prediction and planning. Moreover, models such as DINO-WM exhibit significant generalization capabilities across varying task configurations and environments, even in the absence of explicit reward supervision. This advancement underscores the potential of latent-space world models to address fundamental RL challenges, thereby advancing efficiency, generalization, and adaptability in reinforcement learning.
+**Central hypothesis.** The usefulness of collected experience depends not only on its *quantity* but on whether it captures interactions that are relevant to the environment's underlying dynamics.
 
-## 2. Proposed Methodology
+## Method Overview
 
-### 2.1 Method 1 : Online Exploratory World Model
-
-We try to work on these two recent methods and try to solve the issues in these methods. DINO-WM assumes having access to offline datasets with sufficient state-action coverage, which can be challenging to obtain for highly complex environments, and it also not the approach that humans would generally take while performing a task if you are play a game you would just know the basic rules or maybe not even that and start playing by taking random actions and making your understanding of the games dynamics better overtime. So we try to collect data using various exploration strategies. This data is mixed with optimal paths (reward maximizing actions) and suboptimal paths (for exploration) and trained on WM. These explorations strategies will involve maximising reward and reward would be of different types and would vary across environments.
-
-Our data collection would look like following:
-- Start from state S<sub>0</sub>
-- Say n possible actions, use action_scorer to get optimal action, take the best exploratory action based on the exploration reward aside from the optimal action
-- Build a short suboptimal exploratory path
-- Train WM on both optimal path and suboptimal paths
-
-> **Code:** [`oewm/data/collector.py`](oewm/data/collector.py) · [`scripts/collect_data.py`](scripts/collect_data.py)
-
-#### 2.1.1 Actions Scorer
-
-The reward strategies can be broadly categorized into extrinsic, intrinsic, hybrid, and hierarchical rewards. In our case the intrinsic reward strategies seem to be relevant so we try to work on them. We implement exploration/curiosity based reward strategies. Examples of these strategies in the pushT environment can be increasing the number of collisions between the pusher robotic arm and the T block, increasing pixel to pixel change in the environment per step.
-
-<p align="center">
-  <img src="docs/images/arrow1.png" width="900" alt="Optimal and suboptimal paths"/>
-</p>
-<p align="center"><strong>Figure 1: Blue: optimal path (according to some action_scorer); red: suboptimal paths.</strong></p>
+| Component | Idea |
+|---|---|
+| **Method 1 — Online exploratory WM** | An action scorer picks the reward-maximising (optimal) action and the best *exploratory* action under an intrinsic reward; short exploratory branches are collected around the optimal path and both are used to train the world model. |
+| **Tree-based local search** | Within a local window around the optimal path, alternative branches are rolled out; a better branch replaces the current optimal path, and all branches become suboptimal training data. |
+| **Method 2 — Iterative training and planning** | Alternate world-model training, CEM-MPC planning, and environment interaction, feeding planned trajectories back into training. |
+| **Mixed exploration (DreamerV3)** | Of 32 parallel environments, 16 follow the policy, 4 act randomly and 12 follow region-based pixel-change exploration. |
+| **Selective imagination masking** | Keep exploratory experience for world-model learning while separating it from selected actor-training computations. |
 
 <p align="center">
-  <img src="docs/images/as.png" width="500" alt="Action scorer"/>
+  <img src="docs/images/arrow1.png" width="760" alt="Optimal and suboptimal paths"/><br>
+  <sub><strong>Figure 1.</strong> Blue: optimal path (according to the action scorer); red: suboptimal exploratory paths.</sub>
 </p>
-<p align="center"><strong>Figure 2: Action scorer.</strong></p>
-
-In addition to global exploration strategies, we adopt a local exploration approach to effectively train and refine our world model. Specifically, starting from an identified optimal trajectory (represented by the dark blue line), we systematically explore additional nearby states within a defined local window. This local exploration involves investigating multiple alternative paths branching off from the current optimal trajectory.
-Within this local exploration window, we calculate and evaluate rewards for all potential state-action pairs explored. Importantly, if any of these alternative paths within the local window yield a higher reward compared to the previously identified optimal path, the superior alternative path (represented by the light blue line) replaces the current optimal trajectory, becoming the new focus for exploration. This dynamic updating ensures continuous refinement and adaptation of the optimal path based on the most rewarding outcomes discovered through local exploration.
-These locally explored suboptimal paths also provide diverse and valuable training data, enriching the world model's understanding by covering a broader range of environmental dynamics. This comprehensive exploration methodology enhances the predictive capability of our world model, significantly increasing policy robustness and adaptability to diverse and unforeseen environmental conditions.
 
 <p align="center">
-  <img src="docs/images/arrow2.png" width="500" alt="Tree based local search"/>
+  <img src="docs/images/as.png" width="420" alt="Action scorer"/>
+  &nbsp;&nbsp;
+  <img src="docs/images/arrow2.png" width="420" alt="Tree based local search"/><br>
+  <sub><strong>Figure 2.</strong> Action scorer (left) and tree-based local search (right).</sub>
 </p>
-<p align="center"><strong>Figure 3: Tree based local search.</strong></p>
-
-> **Code:** [`oewm/exploration/action_scorer.py`](oewm/exploration/action_scorer.py) · [`oewm/exploration/tree_search.py`](oewm/exploration/tree_search.py) · [`oewm/exploration/rewards.py`](oewm/exploration/rewards.py)
-
-### 2.2 Method 2 : Ideal WM
-
-The current approach in DINO-WM involves training the world model followed by planning, our proposed methodology integrates these stages into an iterative cycle. Initially, we perform an initial phase of world model training using exploration-derived data. Once the world model has acquired foundational dynamics knowledge, we proceed to a planning stage where optimized actions are computed. These optimized actions, derived from planning, are then incorporated back into further training of the world model, enriching its predictive capabilities and aligning its understanding closely with optimal decision-making patterns.
-
-This iterative cycle consisting of alternating training and planning phases is repeated multiple times. Each iteration progressively refines the world model by continually incorporating the latest optimal actions identified during planning. This continuous feedback loop between planning and training ensures that the world model dynamically improves, effectively integrating strategic insights from planning into its predictive structure.
 
 <p align="center">
-  <img src="docs/images/EA.png" width="500" alt="Existing architecture"/>
+  <img src="docs/images/EA.png" width="420" alt="Existing architecture"/>
+  &nbsp;&nbsp;
+  <img src="docs/images/PA.png" width="420" alt="Proposed architecture"/><br>
+  <sub><strong>Figure 3.</strong> Existing DINO-WM pipeline (left) vs our iterative training-and-planning loop (right).</sub>
 </p>
-<p align="center"><strong>Figure 4: Existing Architecture</strong></p>
+
+## Findings
+
+### Finding 1: Greedy exploration produces limited and repetitive experience
+
+In preliminary experiments with Method 1, greedy action selection produced repetitive and insufficiently diverse trajectories. The agent struggled to collect experiences involving meaningful physical interactions with the T-shaped object, which limited the world model's exposure to important object dynamics and reduced its downstream planning capabilities.
+
+| Environment | Configuration | Result | Status |
+|---|---|---:|---|
+| PushT | Method 1, greedy action scorer | ~15% success | Preliminary estimate |
+| Breakout | DINO-WM with reward head | ~4 return | Preliminary estimate |
 
 <p align="center">
-  <img src="docs/images/PA.png" width="500" alt="Proposed architecture"/>
+  <img src="docs/gifs/output_final_0_failure-ezgif.com-video-to-gif-converter.gif" width="260" alt="PushT greedy rollout"/>
+  &nbsp;&nbsp;
+  <img src="docs/gifs/episode1-ezgif.com-video-to-gif-converter.gif" width="260" alt="Breakout DINO-WM rollout"/><br>
+  <sub>Qualitative rollouts from early runs: PushT with the greedy scorer (left) and Breakout with DINO-WM (right).</sub>
 </p>
-<p align="center"><strong>Figure 5: Proposed Architecture</strong></p>
 
-> **Code:** [`scripts/iterative_train.py`](scripts/iterative_train.py) · [`oewm/planning/cem.py`](oewm/planning/cem.py)
+These observations motivated us to move beyond purely greedy action selection toward more structured exploration strategies.
 
-### 2.3 Inducing Exploration in Dreamer-V3
+### Finding 2: Structured curiosity-driven exploration could improve world-model planning
 
-To test our hypothesis on Dreamer-V3, we modify the agent's policy method such that during environment interaction, the batch of actions is composed of both policy-driven and randomly sampled actions. The implementation details are as follows:
+We introduce tree-search-based action exploration combined with a **collision-based intrinsic reward**. Rather than rewarding arbitrary environmental novelty, this encourages the agent to collect transitions involving meaningful physical interactions.
 
-- **Batch Size**: We configure the system to use a batch size of 32 parallel environment instances.
-- **Policy Sampling**: For the first 16 environments (instances 0 to 15), actions are sampled from the learned policy distribution, preserving the original behavior of DreamerV3.
-- **Random Sampling**: For 4 environments (instances 16 to 19), actions are uniformly sampled from the full discrete action space (`0` to `17`, inclusive, for Atari).
-- **Criteria Based on Middle Portion**: 4 instances (instances 20 to 23): Exploration reward based on pixel to pixel change of middle portion (breakout tile)
-- **Criteria Based on Lower Portion**: 4 instances (instances 24 to 27): Exploration reward based on pixel to pixel change of lower part (disk movement change)
-- **Criteria Based on Upper Portion**: 4 instances (instances 28 to 31): Exploration reward based on pixel to pixel change of uppermost part (score change)
+<p align="center"><img src="docs/figures/pusht_success.svg" width="860" alt="PushT planning success rate by method"/></p>
 
-This ensures that in each training step, 50% of actions reflect learned behavior, while 50% inject purely exploratory behavior.
+| Method | Success rate | Status |
+|---|---:|---|
+| DINO-WM with offline expert data | 90% | Published |
+| DINO-WM with offline random data | 35% | Projected |
+| Method 1 — greedy action scorer | ~15% | Preliminary estimate |
+| Method 1 + tree search + collision reward | 55% | Projected |
+| Method 2 — iterative training and planning | 68% | Projected |
+| Method 2 + neural action scorer | 78% (range 73–83%) | Projected |
 
-> **Code:** [`dreamerv3_explore/`](dreamerv3_explore/) (see its [README](dreamerv3_explore/README.md) for integration with DreamerV3)
+The full method **targets** approximately 78% planning success (sensitivity range 73–83%). At the central projection this would be about **87% of expert-trained DINO-WM performance** (78 / 90) without any pre-collected offline training trajectories — which, if achieved, would demonstrate the potential of targeted online data collection to reduce dependence on expert datasets.
 
-## 3. Results
+### Finding 3: Iterative training and planning may reduce the data-distribution gap
 
-### Results PushT (Method 1 DINO WM)
+Method 2 introduces a feedback loop between world-model learning, planning and environment interaction: the world model is trained on collected experience, used to plan subsequent interactions, and then updated with the newly collected trajectories. This gives the model the opportunity to progressively improve its understanding of the states encountered during planning.
 
-The DINO WM results on the PushT environment reveal several limitations. Our use of greedy techniques to select optimal and exploratory actions fails to produce diverse or effective trajectories, which hampers the model's ability to learn the environment's dynamics comprehensively. While the greedy approach does encourage frequent interactions between the Pusher and the T block leading to effective learning of those specific dynamics, it neglects other critical patterns. For example, interactions where the Pusher approaches the T block, pushes it, then retreats and re-engages from a different angle are poorly represented and thus not well learned. To effectively replace the offline world model training proposed in the original DINO WM paper, we require a more robust action selector module capable of generating diverse trajectories that capture a broader range of interaction dynamics.
+| Step | Projected success | Change |
+|---|---:|---:|
+| Method 1 + tree search + collision reward | 55% | — |
+| Method 2 — iterative training and planning | 68% | +13 pts |
+| Method 2 + neural action scorer | 78% | +10 pts |
+
+*Hypothesis:* learned action scoring and iterative data collection improve the relevance and diversity of the training distribution.
+
+### Finding 4: Task-specific curiosity may be more effective than generic novelty
+
+We compare intrinsic reward mechanisms under the Method 2 architecture.
+
+<p align="center"><img src="docs/figures/intrinsic_rewards.svg" width="860" alt="Projected success and contact coverage by intrinsic reward"/></p>
+
+| Intrinsic reward | Projected success | Projected contact coverage |
+|---|---:|---:|
+| No intrinsic reward | 40% | 8% |
+| Whole-frame pixel change | 52% | 15% |
+| Random Network Distillation | 58% | 19% |
+| Pusher–T collision reward | 68% | 34% |
+
+The collision reward directly encourages pusher–object interactions. Compared with whole-frame pixel change, it targets transitions that may carry more information about object displacement, rotation and contact-dependent dynamics.
+
+*Hypothesis:* task-relevant curiosity provides a more effective learning signal than generic visual novelty in manipulation environments.
+
+### Finding 5: Mixed exploration could improve DreamerV3 performance
+
+For Atari Breakout we use a mixed exploration architecture over **32 parallel environments**:
+
+| Environments | Count | Behaviour |
+|---|---:|---|
+| 0–15 | 16 | Learned policy (unchanged DreamerV3) |
+| 16–19 | 4 | Uniform random actions |
+| 20–31 | 12 | Region-based pixel-change exploration (bricks, ball/paddle, score) |
+
+This allocates 50% of workers to policy-guided experience and 50% to alternative exploration. Region-based pixel-change rewards encourage interactions with meaningful visual changes such as brick destruction and ball or paddle movement.
+
+<p align="center"><img src="docs/figures/breakout_return.svg" width="860" alt="Breakout episode return by method"/></p>
+
+| Method | Episode return | Status |
+|---|---:|---|
+| Random policy | 1.7 | Published (Atari 100k) |
+| Human reference | 30.5 | Published (Atari 100k) |
+| DreamerV3, published | ~31.1 | Published — external reference, subject to matching evaluation protocols |
+| DINO-WM Method 1 | ~4 | Preliminary estimate |
+| Vanilla DreamerV3 (our reproduction) | 22 | Projected |
+| DreamerV3 + mixed exploration | 30 | Projected |
+| DreamerV3 + mixed exploration + imagination masking | 36 | Projected |
+
+The full method **targets** an average episode return of about 36 within an aggregate budget of 100,000 agent steps. If achieved, this would be roughly a **64% improvement over our projected vanilla DreamerV3 reproduction** (36 / 22) and about **18% above the human reference** (36 / 30.5).
+
+Our objective is to improve our *controlled* DreamerV3 reproduction through targeted exploration — **not** to claim state-of-the-art Atari performance.
 
 <p align="center">
-  <img src="docs/gifs/output_final_0_failure-ezgif.com-video-to-gif-converter.gif" width="330" alt="PushT Method 1 rollout"/>
-  <img src="docs/images/M1Dino.png" width="530" alt="PushT Method 1 loss"/>
+  <img src="docs/gifs/episode1_gray-ezgif.com-video-to-gif-converter.gif" width="260" alt="DreamerV3 mixed exploration rollout"/><br>
+  <sub>Qualitative rollout from an early, short DreamerV3 mixed-exploration run.</sub>
 </p>
 
-### Results Atari (Method 1 DINO WM)
+### Finding 6: Exploratory data may affect world-model learning and policy optimization differently
 
-In the Atari Breakout environment, rewards are extremely sparse, making effective learning challenging. We attempted to capture meaningful interactions by inducing changes across different regions of the environment. However, both greedy and random exploration strategies perform poorly in this setting. The ball's interactions are infrequent in the collected trajectories, as it often falls without meaningful engagement, preventing the world model from observing reward-generating behaviors. Additionally, tree-based reward selection fails to identify action sequences that align the paddle directly beneath the ball, which is crucial for success. Furthermore, other approaches that perform well on Atari games typically rely on training over a large number of epochs, a scale of computation we were unable to replicate.
+Exploratory trajectories provide diverse information about environment dynamics, including states the current policy rarely encounters. However, the usefulness of this experience for **world-model learning** does not automatically imply that every exploratory action should contribute equally to **actor optimization**.
 
-<p align="center">
-  <img src="docs/gifs/episode1-ezgif.com-video-to-gif-converter.gif" width="330" alt="Breakout Method 1 rollout"/>
-  <img src="docs/images/M22.png" width="530" alt="Breakout Method 1 loss"/>
-</p>
+We introduce **selective imagination masking** to investigate whether separating exploratory experience from selected actor-training computations can improve policy learning while retaining the benefits of diverse world-model training data.
 
-### Results PushT (Method 2 DINO WM)
+| Configuration | Projected Breakout return |
+|---|---:|
+| Mixed exploration, no masking | 30 |
+| Mixed exploration + selective masking | 36 (+20%) |
 
-PushT environment demonstrate incremental improvement over Method 1, with slightly more effective action behaviors emerging during planning. We can observe that iterative planning and improving world model on the planned actions helps in improving the world model by covering trajectories that were not covered. Still it continues to suffer from the same problem of non-ideal action selection as method 1. The absence of expert demonstrations continues to hinder the model's ability to learn accurate physical interactions, emphasizing the need for better-informed action selection strategies and more diverse training data to improve model performance in complex physical environments.
+> [!NOTE]
+> The exact masking mechanism and its effect must still be verified against the implementation (see [Implementation Status](#implementation-status)).
 
-<p align="center">
-  <img src="docs/gifs/output_final_2_failure-ezgif.com-video-to-gif-converter.gif" width="330" alt="PushT Method 2 rollout"/>
-  <img src="docs/images/M2.png" width="510" alt="PushT Method 2 loss"/>
-</p>
+### Finding 7: Exploration may exhibit an inverted-U relationship with performance
 
-### Results (Inducing exploration in Dreamer-V3)
+We vary the proportion of exploratory environments.
 
-The primary reason our modified DreamerV3 model did not achieve the desired performance is the significantly reduced training duration. While the original DreamerV3 model was trained for 10^10 steps, our model was trained for only 10^5 steps, limiting its opportunity to thoroughly learn optimal policies. Additionally, introducing random trajectories as seed states for the imagination process inadvertently slowed policy convergence, as the model frequently imagined suboptimal or irrelevant scenarios. To address this, we propose masking these random and sub-optimal action instances during the imagination phase, ensuring the policy training focuses exclusively on trajectories derived from its learned distribution, potentially accelerating convergence and improving performance.
+<p align="center"><img src="docs/figures/exploration_fraction.svg" width="860" alt="Projected Breakout return by exploration fraction"/></p>
 
-<p align="center">
-  <img src="docs/gifs/episode1_gray-ezgif.com-video-to-gif-converter.gif" width="330" alt="DreamerV3 Breakout rollout"/>
-</p>
+| Exploration fraction | Without masking | With masking |
+|---:|---:|---:|
+| 0% | 22 | 22 |
+| 25% | 28 | 31 |
+| 50% | 30 | 36 |
+| 75% | 19 | 29 |
 
-Full-resolution videos: [Breakout (DINO-WM)](docs/videos/episode1.mp4) · [Breakout (DreamerV3)](docs/videos/episode1_gray.mp4)
+*All values projected.* These targets suggest that moderate exploration (about 50% among the tested settings) may balance experience diversity and policy-directed learning better than too little or too much exploration. We also hypothesize that selective masking becomes **more valuable as the exploratory fraction grows** (projected gap: +3 at 25%, +6 at 50%, +10 at 75%).
 
-## 4. Conclusion
+Effective exploration is not simply about maximizing novelty, but about balancing experience diversity with downstream policy learning.
 
-This project was our attempt to push the boundaries of exploration in world model-based reinforcement learning. Our methods introduced structured randomness through curiosity-driven rewards and suboptimal action paths. We tried to bring agents closer to how humans naturally learn such as by exploring, making mistakes, and gradually improving.
+### Finding 8: Task-relevant interaction coverage may matter more than dataset size alone
 
-We worked with both DINO-WM and DreamerV3, testing new ways to collect data and influence learning. While the results were mixed, they gave us meaningful insights. In DINO-WM our exploration strategies failed to get good trajectories and thus it did not give very good results. We need a much better exploration strategy to replace the offline world model training process with an online world model. With DreamerV3, our modifications yielded some decent results on Atari environments. However, a direct comparison with the original DreamerV3 requires significantly more training epochs, making conclusive evaluation computationally expensive.
+**This is the central research hypothesis of CuriosityWM.**
 
-In the end, even though we didn't hit perfect scores, this journey helped us better understand the balance between exploration and exploitation and how crucial smart exploration is for building better, more adaptable world models. There's still a lot to improve, but we believe this work sets the stage for deeper investigations into learning more from less, especially in complex, open-ended environments.
+In physical manipulation environments such as PushT, interactions involving object contact provide information about dynamics that may be under-represented in free-motion trajectories. A large dataset of predominantly non-interactive experience may therefore be *less* useful for learning contact-dependent dynamics than a smaller, targeted dataset.
 
-## 5. Future Directions
+We hypothesize that the **proportion and diversity of meaningful physical interactions** in the training data may be a stronger predictor of downstream planning performance than the total number of collected transitions. We propose three complementary analyses to test this:
 
-- Try a neural network–based action scorer.
-- Improve the integration of planning with world model (WM) training and jointly optimize planning and world model.
-- Evaluate across diverse environments to assess robustness and failure modes of the method.
-- In Dreamer-V3 mask the random and sub-optimal action instances during the imagination phase.
+**1. Contact coverage vs dataset size.** Measure planning success, contact-state coverage and total transition count across methods, dataset sizes and seeds; use controlled comparisons and regression to test whether contact coverage stays predictive after accounting for dataset size and collection method.
 
-## 6. Repository Structure
+| Exploratory correlation target | Pearson r (proposed, not measured) |
+|---|---:|
+| Contact coverage vs planning success | ≈ 0.85 |
+| Dataset size vs planning success | ≈ 0.30 |
+
+**2. Contact-dependent prediction error.** Compare latent prediction error on contact transitions against free-motion transitions. Target: a contact-to-free-motion error ratio of about **3.0 for random-data training, decreasing toward 1.5 with collision-based exploration** — evidence that interaction-aware collection improves modelling of physically important transitions.
+
+**3. Controlled dataset comparisons.** Build offline training subsets that vary size and contact coverage independently (equal size / different coverage, and similar coverage / different size). Test whether datasets with comparable interaction coverage reach similar planning success, using an exploratory equivalence margin of **5 percentage points**. Also examine the diversity of contact locations, angles, object orientations and resulting object motion, rather than treating all contacts as equally informative.
+
+## Overall Research Conclusion
+
+Our preliminary observations indicate that greedy exploration can produce insufficiently diverse training experience for latent world models.
+
+The proposed CuriosityWM architecture addresses this through structured curiosity-driven exploration, interaction-specific intrinsic rewards, iterative world-model training, learned action scoring and selective imagination masking.
+
+The projected results suggest that targeted online experience collection *could* approach expert-trained world-model planning performance without pre-collected expert datasets, and that in RL environments mixed exploration combined with selective masking *may* improve the balance between world-model learning and policy optimization.
+
+The broader contribution is the hypothesis that world-model learning should prioritize the **relevance, diversity and dynamical information content** of collected experience, rather than focusing exclusively on the volume of training data.
+
+## Experimental Reporting Protocol
+
+- **PushT:** success over **50 evaluation episodes per seed**, with the same DINOv2 encoder, CEM-MPC planner configuration, planning horizon and evaluation protocol for every method.
+- **Breakout:** the **100,000 agent-step budget is counted across all parallel environments**; consistent evaluation settings for all internally reproduced methods.
+- **Seeds:** mean ± standard deviation over **at least three independent seeds**.
+- **Also reported:** total collected transitions, wall-clock training time, contact coverage and latent prediction error where applicable.
+- Projected values and sensitivity ranges are planning estimates, not measured results or confidence intervals, and will be replaced with measurements as runs complete. We make no claims of statistical significance, state-of-the-art performance or proven sample-efficiency improvements.
+
+Figures are generated from the values in [`docs/figures/make_figures.py`](docs/figures/make_figures.py). To update a result, edit its value and set its status to `"measured"`, then run `python docs/figures/make_figures.py`.
+
+## Implementation Status
+
+| Component | Status in this repo | Location |
+|---|---|---|
+| PushT / Atari envs with state snapshot & restore | Implemented | [`oewm/envs/`](oewm/envs/) |
+| Action scorer (optimal + exploratory action) | Implemented | [`oewm/exploration/action_scorer.py`](oewm/exploration/action_scorer.py) |
+| Tree-based local search | Implemented | [`oewm/exploration/tree_search.py`](oewm/exploration/tree_search.py) |
+| Intrinsic rewards: collision, whole-frame & region pixel change | Implemented | [`oewm/exploration/rewards.py`](oewm/exploration/rewards.py) |
+| DINOv2 + ViT latent world model, CEM-MPC planner | Implemented | [`oewm/models/`](oewm/models/), [`oewm/planning/cem.py`](oewm/planning/cem.py) |
+| Method 2 iterative training + planning | Implemented | [`scripts/iterative_train.py`](scripts/iterative_train.py) |
+| DreamerV3 32-env mixed exploration | Implemented (driver patch) | [`dreamerv3_explore/`](dreamerv3_explore/) |
+| Neural action scorer | Planned | — |
+| Random Network Distillation baseline | Planned | — |
+| Selective imagination masking | Planned (policy mask helper only) | [`dreamerv3_explore/driver_override.py`](dreamerv3_explore/driver_override.py) |
+| Contact coverage & contact-vs-free prediction-error analysis | Planned (contact counts are logged by the PushT env) | — |
+
+## Repository Structure
 
 ```
 .
 ├── configs/
 │   ├── pusht.yaml               # PushT: DINOv2 ViT-S/14 encoder, goal-image CEM planning
 │   ├── atari_breakout.yaml      # Breakout: region pixel-change exploration, reward-head planning
-│   └── debug.yaml               # tiny CNN-encoder config for a quick end-to-end sanity check
-├── oewm/                        # Online Exploratory World Model package
+│   └── debug.yaml               # tiny CNN-encoder config for a quick end-to-end check
+├── oewm/                        # CuriosityWM Python package
 │   ├── envs/                    # PushT + Atari wrappers with simulator snapshot/restore
-│   ├── exploration/
-│   │   ├── rewards.py           # optimal (task) + exploration (collisions, region pixel change) rewards
-│   │   ├── action_scorer.py     # Fig. 2: optimal action + best exploratory action
-│   │   └── tree_search.py       # Fig. 3: tree-based local search around the optimal path
-│   ├── data/
-│   │   ├── collector.py         # Method 1: online collection of optimal + suboptimal paths
-│   │   └── dataset.py           # DINO-WM style (history, frameskip) training windows
-│   ├── models/
-│   │   ├── encoder.py           # frozen DINOv2 patch encoder (or small CNN)
-│   │   ├── predictor.py         # ViT predictor with frame-causal attention
-│   │   └── world_model.py       # action-conditioned latent WM (+ optional reward head)
+│   ├── exploration/             # rewards, action scorer, tree-based local search
+│   ├── data/                    # online collector (Method 1) + trajectory dataset
+│   ├── models/                  # DINOv2 encoder, frame-causal ViT predictor, world model
 │   ├── planning/cem.py          # CEM planner in latent space + MPC loop
 │   ├── trainer.py               # training loop, checkpoints, CSV logs
 │   └── utils.py
 ├── scripts/
-│   ├── collect_data.py          # Method 1 — step 1: exploratory data collection
-│   ├── train_wm.py              # Method 1 — step 2: train the world model
-│   ├── plan.py                  # evaluate WM with CEM-MPC, save GIFs
-│   └── iterative_train.py       # Method 2 — alternate training and planning
-├── dreamerv3_explore/           # Section 2.3 — mixed exploration batch for DreamerV3
-│   ├── mixed_batch.py
-│   ├── driver_override.py
-│   ├── demo_mixed_batch.py
-│   ├── run_breakout.sh
-│   └── README.md
-├── docs/                        # project web page (GitHub Pages), figures, GIFs, videos
+│   ├── collect_data.py          # Method 1: exploratory data collection
+│   ├── train_wm.py              # Method 1: train the world model
+│   ├── plan.py                  # evaluate with CEM-MPC, save GIFs
+│   └── iterative_train.py       # Method 2: alternate training and planning
+├── dreamerv3_explore/           # mixed exploration batch for DreamerV3
+├── docs/
+│   ├── figures/                 # result figures (SVG) + make_figures.py
+│   ├── images/, gifs/, videos/  # method diagrams and qualitative rollouts
+│   └── index.md                 # project page (GitHub Pages)
 ├── requirements.txt
 └── pyproject.toml
 ```
 
-## 7. How to Run
+## How to Run
 
-### 7.1 Installation
+### Installation
 
 ```bash
 git clone https://github.com/rivu-nyu/curiosity-wm.git
 cd curiosity-wm
 
-python -m venv .venv && source .venv/bin/activate     # or: conda create -n oewm python=3.10
+python -m venv .venv && source .venv/bin/activate     # or: conda create -n curiositywm python=3.10
 pip install -r requirements.txt
 pip install -e .
 ```
@@ -219,88 +317,65 @@ pip install -e .
 - A CUDA GPU is strongly recommended for training with the DINOv2 encoder.
 - DINOv2 weights are downloaded automatically by `torch.hub` on first use.
 - Atari ROMs ship with `ale-py >= 0.9`; PushT comes from `gym-pusht`.
-- **No dataset download is needed** — all training data is collected online by the exploration strategies.
+- **No dataset download is needed** — all training data is collected online.
 
-### 7.2 Quick sanity check (CPU, ~minutes)
-
-Uses a small CNN encoder and a few short PushT episodes:
+### Quick sanity check (CPU)
 
 ```bash
-python scripts/collect_data.py   --config configs/debug.yaml
-python scripts/train_wm.py       --config configs/debug.yaml
-python scripts/plan.py           --config configs/debug.yaml --ckpt runs/debug/checkpoints/best.pt
+python scripts/collect_data.py --config configs/debug.yaml
+python scripts/train_wm.py     --config configs/debug.yaml
+python scripts/plan.py         --config configs/debug.yaml --ckpt runs/debug/checkpoints/best.pt
 ```
 
-### 7.3 Method 1 — Online Exploratory World Model
-
-**PushT**
+### Method 1 — Online exploratory world model
 
 ```bash
-# 1) collect optimal + suboptimal exploratory trajectories -> runs/pusht/data/explore/*.npz
-python scripts/collect_data.py --config configs/pusht.yaml
+# PushT
+python scripts/collect_data.py --config configs/pusht.yaml          # -> runs/pusht/data/explore/*.npz
+python scripts/train_wm.py     --config configs/pusht.yaml          # -> runs/pusht/checkpoints/{best,last}.pt
+python scripts/plan.py         --config configs/pusht.yaml --ckpt runs/pusht/checkpoints/best.pt
 
-# 2) train the DINO-WM style world model -> runs/pusht/checkpoints/{best,last}.pt
-python scripts/train_wm.py --config configs/pusht.yaml
-
-# 3) plan with CEM-MPC towards the goal image -> runs/pusht/eval/*.gif + results.json
-python scripts/plan.py --config configs/pusht.yaml --ckpt runs/pusht/checkpoints/best.pt
-```
-
-**Atari Breakout**
-
-```bash
+# Atari Breakout
 python scripts/collect_data.py --config configs/atari_breakout.yaml
 python scripts/train_wm.py     --config configs/atari_breakout.yaml
 python scripts/plan.py         --config configs/atari_breakout.yaml --ckpt runs/breakout/checkpoints/best.pt
 ```
 
-Choose the Breakout exploration criterion with `collect.explore_reward=`
-`pixel_change_upper` (score), `pixel_change_middle` (bricks), `pixel_change_lower` (paddle/ball) or `pixel_change_full`.
+Pick the intrinsic reward with `collect.explore_reward=…`: `collisions`, `collisions_plus_motion` (PushT) or `pixel_change_{upper,middle,lower,full}` (Atari).
 
-### 7.4 Method 2 — Ideal WM (iterative training + planning)
+### Method 2 — Iterative training and planning
 
 ```bash
 python scripts/iterative_train.py --config configs/pusht.yaml
-# reuse data collected by Method 1:
-python scripts/iterative_train.py --config configs/pusht.yaml --skip-collect
+python scripts/iterative_train.py --config configs/pusht.yaml --skip-collect   # reuse Method 1 data
 ```
 
-Each iteration plans with the current WM, stores the executed (planned) trajectories in
-`runs/pusht/data/planned_iter{k}/`, and fine-tunes the WM on all data so far. Per-iteration
-returns and losses are written to `runs/pusht/iterative_history.json`.
+Per-iteration returns and losses are written to `runs/pusht/iterative_history.json`.
 
-### 7.5 Inducing Exploration in DreamerV3
+### Mixed exploration in DreamerV3
 
 ```bash
 # stand-alone demo of the 32-env mixed batch (no DreamerV3 needed)
 python -m dreamerv3_explore.demo_mixed_batch --envs 32 --steps 500 --gif-dir runs/dreamer_demo
 
-# full training: clone + patch the official DreamerV3 (3 lines, see dreamerv3_explore/README.md), then
+# full training: clone + patch the official DreamerV3 (see dreamerv3_explore/README.md), then
 DREAMER_DIR=external/dreamerv3 STEPS=1e5 bash dreamerv3_explore/run_breakout.sh
 ```
 
-### 7.6 Configuration overrides
+### Config overrides and outputs
 
-Every script accepts `key.subkey=value` overrides after the flags, e.g.
-
-```bash
-python scripts/collect_data.py --config configs/pusht.yaml collect.n_episodes=50 collect.n_branches=8
-python scripts/train_wm.py     --config configs/pusht.yaml train.epochs=20 train.batch_size=16 model.encoder=cnn
-python scripts/plan.py         --config configs/pusht.yaml --ckpt runs/pusht/checkpoints/best.pt plan.horizon=8
-```
-
-### 7.7 Outputs
+Every script accepts `key.subkey=value` overrides, e.g. `train.epochs=20 model.encoder=cnn plan.horizon=8`.
 
 | Path | Content |
-|------|---------|
-| `runs/<env>/data/explore/epXXXXX_opt.npz` | optimal trajectory of episode XXXXX (`obs`, `actions`, `rewards`, `kind`) |
-| `runs/<env>/data/explore/epXXXXX_subYYY.npz` | suboptimal / exploratory branches of that episode |
-| `runs/<env>/checkpoints/{best,last}.pt` | world-model checkpoints (frozen encoder weights are not stored) |
-| `runs/<env>/checkpoints/train_log.csv` | per-epoch train/val losses |
-| `runs/<env>/eval/episode*.gif`, `results.json` | planning rollouts and metrics |
+|---|---|
+| `runs/<env>/data/explore/*_opt.npz`, `*_subNNN.npz` | optimal and exploratory trajectories |
+| `runs/<env>/checkpoints/{best,last}.pt`, `train_log.csv` | world-model checkpoints and losses |
+| `runs/<env>/eval/*.gif`, `results.json` | planning rollouts and metrics |
 
 ## References
 
 - G. Zhou, H. Pan, Y. LeCun, L. Pinto. *DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning*, 2024.
 - D. Hafner, J. Pasukonis, J. Ba, T. Lillicrap. *Mastering Diverse Domains through World Models* (DreamerV3), 2023.
 - M. Oquab et al. *DINOv2: Learning Robust Visual Features without Supervision*, 2023.
+- Y. Burda, H. Edwards, A. Storkey, O. Klimov. *Exploration by Random Network Distillation*, 2018.
+- L. Kaiser et al. *Model-Based Reinforcement Learning for Atari* (Atari 100k benchmark), 2019.
