@@ -8,6 +8,9 @@ eval_episodes: 50                 # per seed, reporting protocol
 # eval_data: [runs/eval_data]     # optional fixed held-out set for the prediction-error analysis
 
 variants:
+  # offline_expert:               # optional internal expert baseline: convert the DINO-WM dataset first
+  #   pipeline: train_only        #   (scripts/convert_dino_wm_pusht.py)
+  #   data: [runs/offline_expert/data/expert]
   offline_random:                 # DINO-WM trained on random-action data
     pipeline: method1
     overrides: [collect.mode=random]

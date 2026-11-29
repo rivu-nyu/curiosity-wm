@@ -42,20 +42,21 @@ def main():
 
     subset_root = os.path.join(exp["run_root"], "subsets")
     built = {}
-    for n in st["sizes"]:
-        for cov in st["coverages"]:
-            name = f"n{n}_cov{int(round(cov * 100)):02d}"
-            out = os.path.join(subset_root, name)
-            if os.path.exists(os.path.join(out, "subset.json")):
-                with open(os.path.join(out, "subset.json")) as f:
-                    info = json.load(f)
-            else:
-                chosen = build_subset(segments, n, cov, seed=st.get("seed", 0))
-                info = write_subset(chosen, out, {"target_transitions": n, "target_coverage": cov})
-            print(f"{name}: {info['transitions']} transitions, coverage {info['contact_coverage']:.3f}")
-            if abs(info["contact_coverage"] - cov) > st.get("coverage_tolerance", 0.05):
-                print(f"   warning: achieved coverage differs from target by > tolerance; pool may lack contacts")
-            built[name] = out
+    pairs = st.get("pairs") or [(n, c) for n in st["sizes"] for c in st["coverages"]]
+    for n, cov in pairs:
+        n = int(n)
+        name = f"n{n}_cov{int(round(cov * 100)):02d}"
+        out = os.path.join(subset_root, name)
+        if os.path.exists(os.path.join(out, "subset.json")):
+            with open(os.path.join(out, "subset.json")) as f:
+                info = json.load(f)
+        else:
+            chosen = build_subset(segments, n, cov, seed=st.get("seed", 0))
+            info = write_subset(chosen, out, {"target_transitions": n, "target_coverage": cov})
+        print(f"{name}: {info['transitions']} transitions, coverage {info['contact_coverage']:.3f}")
+        if abs(info["contact_coverage"] - cov) > st.get("coverage_tolerance", 0.05):
+            print(f"   warning: achieved coverage differs from target by > tolerance; pool may lack contacts")
+        built[name] = out
     if args.build_only:
         return
 

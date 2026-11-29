@@ -25,6 +25,8 @@ def main():
     ap.add_argument("--steps", type=int, default=500)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--gif-dir", default=None)
+    ap.add_argument("--regions", default="nohud", choices=["nohud", "hud", "whole"])
+    ap.add_argument("--explore-fraction", type=float, default=None)
     args = ap.parse_args()
 
     import ale_py
@@ -33,7 +35,7 @@ def main():
     gym.register_envs(ale_py)
     envs = [gym.make(args.game, frameskip=4, repeat_action_probability=0.0, full_action_space=True)
             for _ in range(args.envs)]
-    modes = assign_modes(args.envs)
+    modes = assign_modes(args.envs, explore_fraction=args.explore_fraction, regions=args.regions)
     actor = MixedBatchActor(envs, modes, repeat=4, seed=args.seed)
     obs = [e.reset(seed=args.seed + i)[0] for i, e in enumerate(envs)]
     rng = np.random.default_rng(args.seed)
@@ -57,7 +59,7 @@ def main():
 
     counts = {m: modes.count(m) for m in set(modes)}
     print(f"{'mode':8s} {'#envs':>5s} {'return/env':>10s} " + " ".join(f"{r + '_chg':>10s}" for r in REGIONS))
-    for m in ["policy", "random", "middle", "lower", "upper"]:
+    for m in ["policy", "random", "middle", "lower", "upper", "full"]:
         if m not in counts:
             continue
         n = counts[m] * args.steps

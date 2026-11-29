@@ -3,10 +3,14 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
-data/
-outputs/
-checkpoints/
-wandb/
+.DS_Store
+
+# experiment outputs (top level only; the oewm/data package must stay tracked)
+/data/
+/runs/
+/outputs/
+/checkpoints/
+/external/
+/wandb/
 *.pt
 *.ckpt
-.DS_Store

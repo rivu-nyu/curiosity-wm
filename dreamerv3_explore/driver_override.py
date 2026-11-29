@@ -19,7 +19,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
-from .masking import explore_fraction_from_env
+from .masking import explore_fraction_from_env, regions_from_env
 from .mixed_batch import REGIONS, GreedyRegionExplorer, assign_modes
 
 
@@ -47,12 +47,14 @@ class DriverActionOverride:
 
     def __init__(self, envs: Optional[Sequence] = None, num_envs: Optional[int] = None,
                  num_actions: int = 18, action_key: str = "action", seed: int = 0,
-                 modes: Optional[Sequence[str]] = None, explore_fraction: Optional[float] = None):
+                 modes: Optional[Sequence[str]] = None, explore_fraction: Optional[float] = None,
+                 regions: Optional[str] = None):
         n = num_envs if num_envs is not None else len(envs)
         if explore_fraction is None:
             explore_fraction = explore_fraction_from_env()  # CURIOSITYWM_EXPLORE_FRACTION
         self.modes: List[str] = (list(modes) if modes is not None
-                                 else assign_modes(n, explore_fraction=explore_fraction))
+                                 else assign_modes(n, explore_fraction=explore_fraction,
+                                                   regions=regions or regions_from_env()))
         self.num_actions = num_actions
         self.action_key = action_key
         self.rng = np.random.default_rng(seed)

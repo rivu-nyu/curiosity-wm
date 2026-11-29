@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
-# Findings 5-7: exploration fraction x imagination masking x seeds on Breakout.
-#   fraction 0     -> vanilla DreamerV3 reproduction
-#   fraction 0.5   -> mixed exploration (Finding 5), with/without masking (Finding 6)
-#   all fractions  -> inverted-U sweep (Finding 7)
-# Afterwards: python -m dreamerv3_explore.collect_scores runs/dreamer --out runs/dreamer/results.csv
+# All Breakout configurations in the README (Findings 6-9), for every seed.
+#   fraction region mask
+#   0        nohud  none   vanilla DreamerV3 reproduction
+#   0.5      nohud  none   mixed exploration excluding HUD            (F6, F7, F9)
+#   0.5      nohud  soft   + soft start-state weighting               (F6, F7)
+#   0.5      nohud  hard   + hard start-state masking                 (F6, F7)
+#   0.5      hud    none   mixed exploration including HUD            (F6, F9)
+#   0.5      whole  none   whole-frame pixel change                   (F9)
+#   0.25/0.75 nohud none|hard  exploration-fraction ablation          (F8)
+# Afterwards: python -m dreamerv3_explore.collect_scores runs/dreamer
 set -euo pipefail
-FRACTIONS="${FRACTIONS:-0 0.25 0.5 0.75}"
-MASKS="${MASKS:-none actor}"
 SEEDS="${SEEDS:-0 1 2}"
+CONFIGS=(
+  "0 nohud none"
+  "0.5 nohud none" "0.5 nohud soft" "0.5 nohud hard"
+  "0.5 hud none" "0.5 whole none"
+  "0.25 nohud none" "0.25 nohud hard"
+  "0.75 nohud none" "0.75 nohud hard"
+)
 for seed in $SEEDS; do
-  for f in $FRACTIONS; do
-    for m in $MASKS; do
-      if [ "$f" = "0" ] && [ "$m" != "none" ]; then continue; fi   # nothing to mask without exploration
-      SEED=$seed EXPLORE_FRACTION=$f MASK=$m bash dreamerv3_explore/run_breakout.sh
-    done
+  for cfg in "${CONFIGS[@]}"; do
+    read -r f r m <<< "$cfg"
+    SEED=$seed EXPLORE_FRACTION=$f REGIONS=$r MASK=$m bash dreamerv3_explore/run_breakout.sh
   done
 done

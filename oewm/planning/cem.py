@@ -10,7 +10,7 @@ categorical distribution per (timestep, frameskip slot).
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import numpy as np
 import torch
@@ -111,11 +111,26 @@ class MPCRunner:
         return self.wm.encode_obs(torch.from_numpy(x).to(self.p.device))
 
     @torch.no_grad()
-    def run_episode(self, seed: int, max_steps: int = 300) -> Dict:
+    def run_episode(self, seed: int, max_steps: int = 300, reset: bool = True,
+                    goal_frame: Optional[np.ndarray] = None,
+                    success_fn: Optional[Callable[[dict], bool]] = None) -> Dict:
+        """Closed-loop MPC episode.
+
+        reset:      reset the env with ``seed`` (False: start from the env's current state,
+                    e.g. after a goal was generated from it).
+        goal_frame: goal image (default: the env's own goal, e.g. PushT's target pose).
+        success_fn: ``info -> bool``; the episode ends as soon as it returns True
+                    (default: the env's ``is_success`` flag at the end of the episode).
+        max_steps:  execution budget in environment steps.
+        """
         env, fs, H = self.env, self.p.frameskip, self.wm.num_hist
-        obs, info0 = env.reset(seed=seed)
-        goal = env.goal_frame() if self.p.objective == "goal" else None
+        if reset:
+            obs, info0 = env.reset(seed=seed)
+        else:
+            obs, info0 = env.last_obs, env.last_info
+        goal = goal_frame if goal_frame is not None else (env.goal_frame() if self.p.objective == "goal" else None)
         z_goal = self._encode([goal])[0, 0] if goal is not None else None
+        reached = False
 
         frames, raw_obs = [obs], [obs]
         enc_actions: List[np.ndarray] = []      # per env step (encoded)
@@ -146,7 +161,9 @@ class MPCRunner:
                     frames.append(obs)
                     total += r
                     t += 1
-                    done = term or trunc or t >= max_steps
+                    if success_fn is not None and success_fn(info):
+                        reached = True
+                    done = reached or term or trunc or t >= max_steps
                     if done:
                         break
                 wm_frames.append(obs)
@@ -156,7 +173,7 @@ class MPCRunner:
         return {
             "return": total,
             "length": t,
-            "success": bool(info.get("is_success", False)) if isinstance(info, dict) else False,
+            "success": reached if success_fn is not None else bool(info.get("is_success", False)),
             "frames": frames,
             "obs": raw_obs,
             "actions": enc_actions,

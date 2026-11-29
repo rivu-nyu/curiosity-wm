@@ -3,15 +3,21 @@
 This folder adds the **mixed policy/exploration interaction batch** from Section 2.3 of the
 report to the official [DreamerV3](https://github.com/danijar/dreamerv3) implementation.
 
-| Env indices | Mode     | Action                                                                 |
-|-------------|----------|------------------------------------------------------------------------|
-| 0 – 15      | `policy` | sampled from the DreamerV3 actor (unchanged)                           |
-| 16 – 19     | `random` | uniform over the full Atari action space (`0`–`17`)                    |
-| 20 – 23     | `middle` | greedy one-step lookahead maximising pixel change of the **brick wall** |
-| 24 – 27     | `lower`  | greedy: maximise pixel change of the **paddle / ball** area            |
-| 28 – 31     | `upper`  | greedy: maximise pixel change of the **score** bar                     |
+| Env indices | Mode | Action |
+|---|---|---|
+| 0 – 15 | `policy` | sampled from the DreamerV3 actor (unchanged) |
+| 16 – 19 | `random` | uniform over the full Atari action space (`0`–`17`) |
+| 20 – 31 | region explorers | greedy one-step lookahead maximising pixel change in a screen region |
 
-50 % of every interaction batch follows the learned policy and 50 % is exploratory.
+The 12 region explorers follow a **region preset** (`REGIONS` / `CURIOSITYWM_REGIONS`):
+
+| Preset | Regions | Notes |
+|---|---|---|
+| `nohud` (primary) | 6 × `middle` (bricks), 6 × `lower` (paddle/ball) | gameplay only; score/lives HUD excluded |
+| `hud` | 4 × `middle`, 4 × `lower`, 4 × `upper` (score) | score changes are reward-correlated → reward-informed exploration |
+| `whole` | 12 × `full` | whole-frame pixel change (generic visual novelty) |
+
+All collected trajectories are used for world-model training. Excluding the HUD from the intrinsic reward does **not** remove extrinsic rewards from DreamerV3's training.
 
 ## Files
 
@@ -66,10 +72,18 @@ buffer, the world model learns from the actions that were really executed.
 > Attribute names inside DreamerV3 may differ between versions; adjust `self.length` /
 > `self.parallel` / the policy call to match your checkout.
 
-## 3. Selective imagination masking (Finding 6)
+## 3. Selective imagination start-state sampling (Findings 7 and 8)
 
-Exploratory experience stays in the replay buffer and trains the **world model** as usual;
-masking only changes which imagined rollouts drive the **actor** (and optionally the critic).
+DreamerV3 trains its actor and critic on imagined trajectories that **start** from posterior
+latent states of replayed sequences; the actions inside imagination are sampled from the
+current actor. We keep all experience for world-model learning and only change which
+replayed states start imagination (`MASK` / `CURIOSITYWM_MASK`):
+
+| Mode | Start-state distribution |
+|---|---|
+| `none` | unrestricted: every replayed state (vanilla DreamerV3) |
+| `soft` | policy-collected states weight 1, exploratory states weight α (`SOFT_ALPHA`, default 0.25) |
+| `hard` | exploratory states excluded |
 
 **(a) Tag every env with its exploration flag.** In `dreamerv3/main.py`, inside `make_env`
 (which receives the env `index`), wrap the env before returning it:
@@ -80,53 +94,60 @@ env = wrap_env_for_index(env, index, num_envs=config.run.envs)   # adds obs['is_
 ```
 
 Keep the flag out of the model inputs: restrict the encoder/decoder keys to the image
-(e.g. `--enc.spaces image --dec.spaces image`; the option names differ between DreamerV3
-versions — use the key filter of your checkout).
+(e.g. `--enc.spaces image --dec.spaces image`; option names differ between DreamerV3
+versions, so use the key filter of your checkout).
 
-**(b) Weight the actor-critic loss.** In `dreamerv3/agent.py`, where the imagination
-starts are taken from the replayed posterior states (shape `(B, T)` flattened to `B*T`
-starts) and the per-start actor / critic losses are computed:
+**(b) Apply the start-state distribution.** In `dreamerv3/agent.py`, where imagination
+starts are taken from the replayed posterior states (`(B, T)` flattened to `B*T` starts),
+either weight the per-start actor and critic losses:
 
 ```python
-from dreamerv3_explore import imagination_weights, mask_mode_from_env
+from dreamerv3_explore import start_state_weights, mask_mode_from_env
+from dreamerv3_explore.masking import soft_alpha_from_env, mask_target_from_env
 import jax.numpy as jnp
 
-is_explore = data['is_explore'].reshape(-1)                    # one flag per imagination start
-w = imagination_weights(is_explore, mask_mode_from_env(), xp=jnp)
-actor_loss  = (actor_loss  * w['actor'][:, None]).mean()       # per-start, per-horizon losses
+is_explore = data['is_explore'].reshape(-1)                       # one flag per start state
+w = start_state_weights(is_explore, mask_mode_from_env(), soft_alpha_from_env(),
+                        mask_target_from_env(), xp=jnp)
+actor_loss  = (actor_loss  * w['actor'][:, None]).mean()          # (starts, horizon) losses
 critic_loss = (critic_loss * w['critic'][:, None]).mean()
 ```
 
-The mode comes from `CURIOSITYWM_MASK` (`none`, `actor`, `actor_critic`); weights are
-renormalised so the mean weight stays 1.
+or resample the start indices with the same probabilities using
+`sample_start_indices(is_explore, n, mode, alpha)`. Weights are renormalised to mean 1. The
+world-model loss is never weighted.
 
 ## 4. Train
 
 ```bash
-# one run: 50 % exploration, actor masking, seed 0
-DREAMER_DIR=external/dreamerv3 STEPS=1e5 EXPLORE_FRACTION=0.5 MASK=actor SEED=0 \
+# one run: 50 % exploration, gameplay regions (HUD excluded), hard start-state masking, seed 0
+DREAMER_DIR=external/dreamerv3 STEPS=1e5 EXPLORE_FRACTION=0.5 REGIONS=nohud MASK=hard SEED=0 \
   bash dreamerv3_explore/run_breakout.sh
 ```
 
 `run_breakout.sh` runs `dreamerv3/main.py --configs atari --task atari_breakout
 --env.atari.actions all --run.envs 32`. `STEPS` is the agent-step budget **summed over all
 32 environments** (reporting protocol: 100k). The exploration fraction and mask mode are
-passed to the patched code through `CURIOSITYWM_EXPLORE_FRACTION` / `CURIOSITYWM_MASK`.
+passed to the patched code through `CURIOSITYWM_EXPLORE_FRACTION`, `CURIOSITYWM_REGIONS`,
+`CURIOSITYWM_MASK` and `CURIOSITYWM_SOFT_ALPHA`.
 
-## 5. Findings 5–7 sweep and results
+## 5. Findings 6–9 sweep and results
 
 ```bash
-# vanilla (fraction 0), mixed exploration with/without masking, inverted-U sweep; 3 seeds
+# every Breakout configuration in the main README, 3 seeds (see the header of the script)
 bash dreamerv3_explore/sweep_breakout.sh
 
-# collect returns (mean of the last 20 episodes within the 100k budget) and aggregate
+# mean return of the last 20 episodes within the 100k agent-step budget, then mean ± std
 python -m dreamerv3_explore.collect_scores runs/dreamer --out runs/dreamer/results.csv
 python scripts/analyze_results.py runs/dreamer/results.csv
 ```
 
-| Variant name | Setting |
-|---|---|
-| `vanilla` | 0 % exploration (DreamerV3 reproduction) |
-| `explore50_nomask` | 50 % exploration, no masking (Finding 5) |
-| `explore50_mask_actor` | 50 % exploration + selective masking (Finding 6) |
-| `explore{25,75}_…` | other points of the inverted-U sweep (Finding 7) |
+| Variant name | Setting | README |
+|---|---|---|
+| `vanilla` | 0 % exploration (DreamerV3 reproduction) | F6, F8, F9 |
+| `explore50_nohud_none` | mixed exploration excluding HUD | F6, F7, F9 |
+| `explore50_nohud_soft` | + soft start-state weighting | F6, F7 |
+| `explore50_nohud_hard` | + hard start-state masking | F6, F7 |
+| `explore50_hud_none` | mixed exploration including HUD | F6, F9 |
+| `explore50_whole_none` | whole-frame pixel change | F9 |
+| `explore{25,75}_nohud_{none,hard}` | exploration-fraction ablation | F8 |

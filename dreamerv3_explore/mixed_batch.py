@@ -1,19 +1,19 @@
-"""Mixed policy / exploration batch for DreamerV3 (Section 2.3 of the report).
+"""Mixed policy / exploration batch for DreamerV3 (Findings 6, 8 and 9).
 
-With 32 parallel environments:
+With 32 parallel environments (primary ``nohud`` preset):
 
 ==========  ===========  ==========================================================
 indices     mode         behaviour
 ==========  ===========  ==========================================================
 0  - 15     ``policy``   action sampled from the DreamerV3 actor (unchanged)
 16 - 19     ``random``   uniform over the full discrete action space (0..17 on Atari)
-20 - 23     ``middle``   greedy: max pixel change in the middle band (brick wall)
-24 - 27     ``lower``    greedy: max pixel change in the lower band (paddle / ball)
-28 - 31     ``upper``    greedy: max pixel change in the upper band (score)
+20 - 25     ``middle``   greedy: max pixel change in the brick-wall band
+26 - 31     ``lower``    greedy: max pixel change in the paddle / ball band
 ==========  ===========  ==========================================================
 
-so 50 % of the interaction batch follows the learned policy and 50 % is exploratory.
-The greedy modes do a one-step lookahead with ALE ``cloneState`` / ``restoreState``.
+Other presets: ``hud`` (4 middle, 4 lower, 4 ``upper`` = score/HUD band) and ``whole``
+(12 whole-frame explorers). 50 % of the batch follows the learned policy. The greedy modes
+do a one-step lookahead with ALE ``cloneState`` / ``restoreState``.
 """
 from __future__ import annotations
 
@@ -23,30 +23,53 @@ import numpy as np
 
 # fractions of the 210-pixel-high Atari screen
 REGIONS = {
-    "upper": (0.00, 0.14),
-    "middle": (0.14, 0.45),
-    "lower": (0.75, 1.00),
+    "upper": (0.00, 0.14),   # HUD: score and lives (reward-correlated)
+    "middle": (0.14, 0.45),  # brick wall
+    "lower": (0.75, 1.00),   # paddle and ball near the paddle
+    "full": (0.00, 1.00),    # whole frame (generic visual novelty)
 }
 
-DEFAULT_SPLIT = (("policy", 16), ("random", 4), ("middle", 4), ("lower", 4), ("upper", 4))
+# Region presets for the 12 pixel-change explorers (Findings 6 and 9):
+#   nohud   gameplay regions only, HUD excluded (primary configuration)
+#   hud     gameplay regions + HUD/score region
+#   whole   whole-frame pixel change
+REGION_PRESETS = {
+    "nohud": ("middle", "lower"),
+    "hud": ("middle", "lower", "upper"),
+    "whole": ("full",),
+}
+DEFAULT_REGIONS = "nohud"
+N_RANDOM, N_REGION = 4, 12   # per 32 envs, alongside 16 policy envs
 
 
-EXPLORE_MODES = ("random", "middle", "lower", "upper")
+def _counts(total: int, names: Sequence[str]) -> List[Tuple[str, int]]:
+    base, extra = divmod(total, len(names))
+    return [(m, base + (i < extra)) for i, m in enumerate(names)]
 
 
-def assign_modes(num_envs: int = 32, split: Sequence[Tuple[str, int]] = DEFAULT_SPLIT,
-                 explore_fraction: Optional[float] = None) -> List[str]:
+def default_split(regions: str = DEFAULT_REGIONS) -> List[Tuple[str, int]]:
+    return [("policy", 16), ("random", N_RANDOM)] + _counts(N_REGION, REGION_PRESETS[regions])
+
+
+DEFAULT_SPLIT = tuple(default_split(DEFAULT_REGIONS))
+
+
+def assign_modes(num_envs: int = 32, split: Optional[Sequence[Tuple[str, int]]] = None,
+                 explore_fraction: Optional[float] = None, regions: str = DEFAULT_REGIONS) -> List[str]:
     """Mode for each env index.
 
-    By default ``split`` (16 policy / 4 random / 4 middle / 4 lower / 4 upper) is rescaled to
-    ``num_envs``. With ``explore_fraction`` (Finding 7 sweep: 0, .25, .5, .75) that fraction of
-    envs explores, divided as evenly as possible over random / middle / lower / upper.
+    Default (32 envs): 16 policy, 4 random, 12 region pixel-change explorers split over the
+    regions of the ``regions`` preset (``nohud`` -> 6 middle + 6 lower). Rescaled for other
+    ``num_envs``. With ``explore_fraction`` (Finding 8 sweep: 0, .25, .5, .75) that fraction of
+    envs explores, keeping the 1 : 3 ratio of random to region explorers.
     """
     if explore_fraction is not None:
         n_explore = int(round(explore_fraction * num_envs))
-        base, extra = divmod(n_explore, len(EXPLORE_MODES))
-        split = [("policy", num_envs - n_explore)] + [(m, base + (i < extra)) for i, m in enumerate(EXPLORE_MODES)]
+        n_random = int(round(n_explore * N_RANDOM / (N_RANDOM + N_REGION)))
+        split = [("policy", num_envs - n_explore), ("random", n_random)] + _counts(n_explore - n_random,
+                                                                                   REGION_PRESETS[regions])
         return [name for name, c in split for _ in range(c)]
+    split = list(split) if split is not None else default_split(regions)
     total = sum(n for _, n in split)
     raw = [n * num_envs / total for _, n in split]
     counts = [int(np.floor(x)) for x in raw]

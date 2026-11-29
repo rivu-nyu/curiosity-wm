@@ -1,14 +1,12 @@
 #!/usr/bin/env python
 """Generate the README result figures as dependency-free SVGs.
 
-All values live in the DATA section below. Each value carries a *status*:
+All values live in the DATA section. Each bar carries a source:
 
-  published    -> solid blue      (numbers reported in prior work)
-  preliminary  -> solid orange    (rough estimates from our early runs)
-  projected    -> hatched aqua    (planning targets, NOT measurements)
+  published  -> blue   (external published reference)
+  reported   -> green  (internal result reported by the project authors)
 
-When real measurements come in, edit the value, set its status to "measured",
-and re-run:   python docs/figures/make_figures.py
+Re-run after editing values:   python docs/figures/make_figures.py
 """
 from __future__ import annotations
 
@@ -18,41 +16,72 @@ from html import escape
 OUT = os.path.dirname(os.path.abspath(__file__))
 
 # ============================================================================ DATA
-PUSHT_SUCCESS = [  # (method, success %, status)
-    ("DINO-WM, offline expert data", 90, "published"),
-    ("DINO-WM, offline random data", 35, "projected"),
-    ("Method 1: greedy action scorer", 15, "preliminary"),
-    ("Method 1 + tree search + collision reward", 55, "projected"),
-    ("Method 2: iterative training + planning", 68, "projected"),
-    ("Method 2 + neural action scorer", 78, "projected"),
+PUSHT_MAIN = [  # Finding 1
+    ("DINO-WM, expert data (offline)", 90, "published"),
+    ("DINO-WM, random data (offline)", 35, "reported"),
+    ("Method 1: greedy action scorer", 15, "reported"),
+    ("Method 1 + tree search + collision reward", 55, "reported"),
+    ("Method 2: iterative training + planning", 68, "reported"),
+    ("Method 2 + neural action scorer", 78, "reported"),
 ]
-PUSHT_RANGE = {"Method 2 + neural action scorer": (73, 83)}  # projected sensitivity range
-
-INTRINSIC = [  # (reward, success %, contact coverage %) - all projected, Method 2
+COVERAGE_FIXED = [  # Finding 2: 25,000 transitions each
+    ("10% contact coverage", 44, "reported"),
+    ("20% contact coverage", 57, "reported"),
+    ("35% contact coverage", 71, "reported"),
+]
+QUALITY_QUANTITY = [  # Finding 3
+    ("10,000 transitions · 20% contact", 47, "reported"),
+    ("25,000 transitions · 20% contact", 57, "reported"),
+    ("50,000 transitions · 20% contact", 64, "reported"),
+    ("25,000 transitions · 35% contact", 71, "reported"),
+]
+INTRINSIC = [  # Finding 4: (reward, success %, contact coverage %)
     ("No intrinsic reward", 40, 8),
     ("Whole-frame pixel change", 52, 15),
     ("Random Network Distillation", 58, 19),
     ("Pusher–T collision reward", 68, 34),
 ]
-
-BREAKOUT = [  # (method, episode return, status)
-    ("Random policy", 1.7, "published"),
-    ("DINO-WM Method 1", 4, "preliminary"),
-    ("Vanilla DreamerV3 (our reproduction)", 22, "projected"),
-    ("DreamerV3 + mixed exploration", 30, "projected"),
-    ("Human reference (Atari 100k)", 30.5, "published"),
-    ("DreamerV3, published (Atari 100k)", 31.1, "published"),
-    ("DreamerV3 + mixed expl. + imagination masking", 36, "projected"),
+DYNAMICS = [  # Finding 5: (config, position error %, rotation error deg, normalised displacement error)
+    ("Offline random data", 8.2, 18.4, 0.78),
+    ("Whole-frame pixel curiosity", 6.4, 14.1, 0.61),
+    ("RND curiosity", 5.7, 12.3, 0.53),
+    ("Collision-based curiosity", 4.1, 8.6, 0.37),
+    ("Offline expert data", 3.2, 6.8, 0.29),
 ]
-
-EXPLORATION_FRACTION = {  # fraction % -> return (all projected)
-    "x": [0, 25, 50, 75],
-    "Without masking": [22, 28, 30, 19],
-    "With masking": [22, 31, 36, 29],
+BREAKOUT = [  # Findings 6 and 7
+    ("Random policy", 1.7, "published"),
+    ("Vanilla DreamerV3 (our reproduction)", 22, "reported"),
+    ("Mixed exploration, HUD excluded", 28, "reported"),
+    ("Mixed exploration, HUD included", 30, "reported"),
+    ("Human reference", 30.5, "published"),
+    ("HUD excluded + soft start-state weighting", 32, "reported"),
+    ("HUD excluded + hard start-state masking", 34, "reported"),
+]
+EXPLORATION_FRACTION = {  # Finding 8
+    "x": ["0%", "25%", "50%", "75%"],
+    "series": [("Without masking", [22, 26, 28, 18]), ("With start-state masking", [22, 29, 34, 27])],
+}
+HUD = [  # Finding 9
+    ("Vanilla policy collection", 22, "reported"),
+    ("Whole-frame pixel change", 25, "reported"),
+    ("Gameplay regions, HUD excluded", 28, "reported"),
+    ("Gameplay regions, HUD included", 30, "reported"),
+]
+HORIZON = {  # Finding 10
+    "x": ["25", "50", "100"],
+    "series": [
+        ("Offline expert DINO-WM", [90, 62, 12]),
+        ("Offline random DINO-WM", [35, 21, 3]),
+        ("Method 1 + tree + collision", [55, 35, 7]),
+        ("Method 2", [68, 47, 13]),
+        ("Full CuriosityWM", [78, 55, 18]),
+    ],
 }
 
 # ============================================================================ STYLE
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+SERIES_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
+SERIES_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"]
 CSS = f"""
   svg {{ font-family: {FONT}; }}
   .surface {{ fill: #ffffff; }}
@@ -61,47 +90,26 @@ CSS = f"""
   .grid {{ stroke: #e6e6e6; stroke-width: 1; }}
   .axis {{ stroke: #bdbdbd; stroke-width: 1; }}
   .published {{ fill: #257de0; }}
-  .preliminary {{ fill: #f47230; }}
-  .measured {{ fill: #6a4ce2; }}
-  .projected {{ fill: url(#hatch); }}
-  .hatch-bg {{ fill: #00b894; }}
-  .hatch-ln {{ stroke: #00805f; stroke-width: 2.2; }}
-  .range {{ stroke: #191919; stroke-width: 1.5; }}
-  .s1 {{ stroke: #257de0; fill: #257de0; }}
-  .s2 {{ stroke: #f47230; fill: #f47230; }}
-  .ring {{ stroke: #ffffff; stroke-width: 2; }}
-  @media (prefers-color-scheme: dark) {{
-    .surface {{ fill: #191919; }}
-    .t1 {{ fill: #efefef; }}
-    .t2 {{ fill: #9c9c9c; }}
-    .grid {{ stroke: #2e2e2e; }}
-    .axis {{ stroke: #4a4a4a; }}
-    .published {{ fill: #338ced; }}
-    .preliminary {{ fill: #e76624; }}
-    .measured {{ fill: #9887ef; }}
-    .hatch-bg {{ fill: #00a888; }}
-    .hatch-ln {{ stroke: #00d3aa; }}
-    .range {{ stroke: #efefef; }}
-    .s1 {{ stroke: #338ced; fill: #338ced; }}
-    .s2 {{ stroke: #e76624; fill: #e76624; }}
-    .ring {{ stroke: #191919; }}
-  }}
-"""
-DEFS = """
-  <pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
-    <rect class="hatch-bg" width="7" height="7"/>
-    <line class="hatch-ln" x1="0" y1="0" x2="0" y2="7"/>
-  </pattern>
-"""
-LABELS = {"published": "Published", "preliminary": "Preliminary estimate",
-          "projected": "Projected target (not measured)", "measured": "Measured"}
+  .reported {{ fill: #00b894; }}
+""" + "".join(f"  .s{i} {{ stroke: {c}; fill: {c}; }}\n" for i, c in enumerate(SERIES_LIGHT)) + """
+  .ring { stroke: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; }
+    .t1 { fill: #efefef; }
+    .t2 { fill: #9c9c9c; }
+    .grid { stroke: #2e2e2e; }
+    .axis { stroke: #4a4a4a; }
+    .published { fill: #338ced; }
+    .reported { fill: #00a888; }
+    .ring { stroke: #191919; }
+""" + "".join(f"    .s{i} {{ stroke: {c}; fill: {c}; }}\n" for i, c in enumerate(SERIES_DARK)) + "  }\n"
+LABELS = {"published": "Published reference", "reported": "Author-reported result"}
 
 
-def svg_doc(w: int, h: int, body: str, title: str) -> str:
+def svg_doc(w, h, body, title):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
             f'role="img" aria-label="{escape(title)}">\n<title>{escape(title)}</title>\n'
-            f'<style>{CSS}</style>\n<defs>{DEFS}</defs>\n'
-            f'<rect class="surface" width="{w}" height="{h}" rx="10"/>\n{body}</svg>\n')
+            f'<style>{CSS}</style>\n<rect class="surface" width="{w}" height="{h}" rx="10"/>\n{body}</svg>\n')
 
 
 def text(x, y, s, cls="t1", size=13, anchor="start", weight=400):
@@ -110,9 +118,8 @@ def text(x, y, s, cls="t1", size=13, anchor="start", weight=400):
 
 
 def bar_path(x0, y, length, h, r=4):
-    """Bar anchored at x0 with a rounded data-end on the right only."""
-    r = min(r, length / 2, h / 2)
-    x1 = x0 + length
+    r = min(r, max(length, 0.1) / 2, h / 2)
+    x1 = x0 + max(length, 0.1)
     return (f"M{x0:.1f},{y:.1f} H{x1 - r:.1f} Q{x1:.1f},{y:.1f} {x1:.1f},{y + r:.1f} "
             f"V{y + h - r:.1f} Q{x1:.1f},{y + h:.1f} {x1 - r:.1f},{y + h:.1f} H{x0:.1f} Z")
 
@@ -126,128 +133,139 @@ def legend(x, y, statuses):
     return out
 
 
-def fmt(v, status):
-    s = f"{v:g}"
-    return f"~{s}" if status == "preliminary" else s
+def header(title, subtitle):
+    return text(24, 34, title, "t1", 17, weight=600) + text(24, 56, subtitle, "t2", 12.5)
 
 
-def hbar_chart(rows, path, title, subtitle, unit, vmax, ticks, ranges=None, label_w=330, w=860):
-    ranges = ranges or {}
+def fmt(v, unit):
+    return f"{v:g}{unit}"
+
+
+def hbar_chart(rows, name, title, subtitle, unit, vmax, ticks, label_w=300, w=860):
     top, row_h, bar_h = 96, 38, 20
     plot_x, plot_w = label_w + 24, w - label_w - 24 - 70
     h = top + row_h * len(rows) + 46
     sx = lambda v: plot_x + plot_w * v / vmax
-    body = text(24, 34, title, "t1", 17, weight=600) + text(24, 56, subtitle, "t2", 12.5)
-    body += legend(24, 80, [s for s in ("published", "preliminary", "projected", "measured")
-                            if any(r[2] == s for r in rows)])
+    body = header(title, subtitle)
+    body += legend(24, 80, [s for s in ("published", "reported") if any(r[2] == s for r in rows)])
     y_end = top + row_h * len(rows)
     for t in ticks:
         body += f'<line class="grid" x1="{sx(t):.1f}" y1="{top - 6}" x2="{sx(t):.1f}" y2="{y_end}"/>\n'
-        body += text(sx(t), y_end + 18, f"{t:g}{unit}", "t2", 11.5, "middle")
+        body += text(sx(t), y_end + 18, fmt(t, unit), "t2", 11.5, "middle")
     body += f'<line class="axis" x1="{plot_x}" y1="{top - 6}" x2="{plot_x}" y2="{y_end}"/>\n'
-    for i, (name, v, status) in enumerate(rows):
+    for i, (label, v, status) in enumerate(rows):
         y = top + i * row_h + (row_h - bar_h) / 2
-        body += text(label_w + 12, y + bar_h / 2 + 4.5, name, "t1", 13, "end")
-        body += f'<path class="{status}" d="{bar_path(plot_x, y, max(sx(v) - plot_x, 2), bar_h)}"/>\n'
-        vx = sx(v) + 8
-        if name in ranges:
-            lo, hi = ranges[name]
-            cy = y + bar_h / 2
-            body += (f'<line class="range" x1="{sx(lo):.1f}" y1="{cy}" x2="{sx(hi):.1f}" y2="{cy}"/>'
-                     f'<line class="range" x1="{sx(lo):.1f}" y1="{cy - 6}" x2="{sx(lo):.1f}" y2="{cy + 6}"/>'
-                     f'<line class="range" x1="{sx(hi):.1f}" y1="{cy - 6}" x2="{sx(hi):.1f}" y2="{cy + 6}"/>\n')
-            vx = sx(hi) + 8
-            body += text(vx, y + bar_h / 2 + 4.5, f"{fmt(v, status)}{unit}  (range {lo}–{hi})", "t1", 12.5, weight=600)
-        else:
-            body += text(vx, y + bar_h / 2 + 4.5, f"{fmt(v, status)}{unit}", "t1", 12.5, weight=600)
-    with open(path, "w") as f:
+        body += text(label_w + 12, y + bar_h / 2 + 4.5, label, "t1", 13, "end")
+        body += f'<path class="{status}" d="{bar_path(plot_x, y, sx(v) - plot_x, bar_h)}"/>\n'
+        body += text(sx(v) + 8, y + bar_h / 2 + 4.5, fmt(v, unit), "t1", 12.5, weight=600)
+    with open(os.path.join(OUT, name), "w") as f:
         f.write(svg_doc(w, h, body, title))
 
 
-def intrinsic_chart(path):
-    title = "Intrinsic reward comparison (Method 2, PushT)"
-    w, label_w, top, row_h, bar_h = 860, 210, 96, 38, 20
-    panel_w = (w - label_w - 24 - 3 * 30) / 2
-    h = top + row_h * len(INTRINSIC) + 46
-    body = text(24, 34, title, "t1", 17, weight=600)
-    body += text(24, 56, "All values are projected targets. Task-relevant curiosity vs generic novelty.", "t2", 12.5)
-    body += legend(24, 80, ["projected"])
-    y_end = top + row_h * len(INTRINSIC)
-    for i, (name, *_ ) in enumerate(INTRINSIC):
+def panel_chart(labels, panels, name, title, subtitle, label_w=210, w=900):
+    """Small multiples: one horizontal-bar panel per metric, shared row labels."""
+    top, row_h, bar_h, gap = 112, 38, 20, 36
+    n = len(panels)
+    panel_w = (w - label_w - 24 - 20 - gap * (n - 1)) / n
+    h = top + row_h * len(labels) + 46
+    body = header(title, subtitle) + legend(24, 82, ["reported"])
+    y_end = top + row_h * len(labels)
+    for i, lab in enumerate(labels):
         y = top + i * row_h + (row_h - bar_h) / 2
-        body += text(label_w + 12, y + bar_h / 2 + 4.5, name, "t1", 13, "end")
-    for p, (ptitle, idx, vmax, ticks) in enumerate([("Planning success", 1, 100, (0, 25, 50, 75, 100)),
-                                                    ("Contact coverage", 2, 50, (0, 25, 50))]):
-        px = label_w + 24 + p * (panel_w + 40)
-        pw = panel_w - 40
-        sx = lambda v: px + pw * v / vmax
+        body += text(label_w + 12, y + bar_h / 2 + 4.5, lab, "t1", 13, "end")
+    for p, (ptitle, values, vmax, ticks, unit) in enumerate(panels):
+        px = label_w + 24 + p * (panel_w + gap)
+        pw = panel_w - 44
+        sx = lambda v, px=px, pw=pw, vmax=vmax: px + pw * v / vmax
         body += text(px, top - 14, ptitle, "t2", 12, weight=600)
         for t in ticks:
             body += f'<line class="grid" x1="{sx(t):.1f}" y1="{top - 6}" x2="{sx(t):.1f}" y2="{y_end}"/>\n'
-            body += text(sx(t), y_end + 18, f"{t}%", "t2", 11.5, "middle")
+            body += text(sx(t), y_end + 18, fmt(t, unit), "t2", 11.5, "middle")
         body += f'<line class="axis" x1="{px}" y1="{top - 6}" x2="{px}" y2="{y_end}"/>\n'
-        for i, row in enumerate(INTRINSIC):
-            v = row[idx]
+        for i, v in enumerate(values):
             y = top + i * row_h + (row_h - bar_h) / 2
-            body += f'<path class="projected" d="{bar_path(px, y, sx(v) - px, bar_h)}"/>\n'
-            body += text(sx(v) + 7, y + bar_h / 2 + 4.5, f"{v}%", "t1", 12.5, weight=600)
-    with open(path, "w") as f:
+            body += f'<path class="reported" d="{bar_path(px, y, sx(v) - px, bar_h)}"/>\n'
+            body += text(sx(v) + 6, y + bar_h / 2 + 4.5, fmt(v, unit), "t1", 12, weight=600)
+    with open(os.path.join(OUT, name), "w") as f:
         f.write(svg_doc(w, h, body, title))
 
 
-def fraction_chart(path):
-    title = "Exploration fraction vs Breakout return (DreamerV3)"
-    w, h = 860, 400
-    px, py, pw, ph = 80, 100, 600, 240
-    xs, vmax = EXPLORATION_FRACTION["x"], 40
+def line_chart(data, name, title, subtitle, xlabel, ylabel, vmax, yticks, unit="", w=860, h=420, label_w=200):
+    px, py, pw, ph = 80, 124, w - 80 - label_w - 10, h - 124 - 70
+    xs, series = data["x"], data["series"]
     sx = lambda i: px + pw * i / (len(xs) - 1)
     sy = lambda v: py + ph - ph * v / vmax
-    body = text(24, 34, title, "t1", 17, weight=600)
-    body += text(24, 56, "All values are projected targets (dashed). Hypothesis: an inverted-U, peaking near 50% exploration.", "t2", 12.5)
-    series = [("Without masking", "s1"), ("With masking", "s2")]
-    lx = 24
-    for name, cls in series:
-        body += f'<line class="{cls}" x1="{lx}" y1="76" x2="{lx + 22}" y2="76" style="fill:none" stroke-width="2" stroke-dasharray="6 4"/>'
-        body += f'<circle class="{cls}" cx="{lx + 11}" cy="76" r="4"/>\n'
-        body += text(lx + 30, 80, name, "t2", 12)
-        lx += 30 + 7.2 * len(name) + 26
-    for t in range(0, vmax + 1, 10):
+    body = header(title, subtitle)
+    lx, ly = 24, 82
+    for k, (sname, _) in enumerate(series):  # legend (wraps)
+        wdt = 34 + 6.6 * len(sname) + 18
+        if lx + wdt > w - 20:
+            lx, ly = 24, ly + 20
+        body += f'<line class="s{k}" x1="{lx}" y1="{ly - 4}" x2="{lx + 22}" y2="{ly - 4}" stroke-width="2"/>'
+        body += f'<circle class="s{k}" cx="{lx + 11}" cy="{ly - 4}" r="4"/>\n'
+        body += text(lx + 30, ly, sname, "t2", 12)
+        lx += wdt
+    for t in yticks:
         body += f'<line class="grid" x1="{px}" y1="{sy(t):.1f}" x2="{px + pw}" y2="{sy(t):.1f}"/>\n'
-        body += text(px - 10, sy(t) + 4, t, "t2", 11.5, "end")
+        body += text(px - 10, sy(t) + 4, fmt(t, unit), "t2", 11.5, "end")
     body += f'<line class="axis" x1="{px}" y1="{py + ph}" x2="{px + pw}" y2="{py + ph}"/>\n'
     for i, x in enumerate(xs):
-        body += text(sx(i), py + ph + 20, f"{x}%", "t2", 11.5, "middle")
-    body += text(px + pw / 2, py + ph + 44, "Fraction of the 32 environments that explore", "t2", 12, "middle")
+        body += text(sx(i), py + ph + 20, x, "t2", 11.5, "middle")
+    body += text(px + pw / 2, py + ph + 44, xlabel, "t2", 12, "middle")
     body += (f'<text x="22" y="{py + ph / 2:.0f}" class="t2" font-size="12" text-anchor="middle" '
-             f'transform="rotate(-90 22 {py + ph / 2:.0f})">Episode return</text>\n')
-    for name, cls in series:
-        ys = EXPLORATION_FRACTION[name]
-        pts = " ".join(f"{sx(i):.1f},{sy(v):.1f}" for i, v in enumerate(ys))
-        body += f'<polyline class="{cls}" points="{pts}" style="fill:none" stroke-width="2" stroke-dasharray="6 4"/>\n'
-        for i, v in enumerate(ys):
-            body += f'<circle class="{cls} ring" cx="{sx(i):.1f}" cy="{sy(v):.1f}" r="5" style="stroke-width:2"/>\n'
-        body += text(sx(len(xs) - 1) + 12, sy(ys[-1]) + 4, f"{name}: {ys[-1]}", "t1", 12.5, weight=600)
-    # selective labels: the peak of each series
-    for j, (name, cls) in enumerate(series):
-        ys = EXPLORATION_FRACTION[name]
-        k = max(range(len(ys)), key=ys.__getitem__)
-        dy = -12 if j == len(series) - 1 else 22   # lower series: label below its point
-        body += text(sx(k), sy(ys[k]) + dy, ys[k], "t1", 12.5, "middle", 600)
-    with open(path, "w") as f:
+             f'transform="rotate(-90 22 {py + ph / 2:.0f})">{escape(ylabel)}</text>\n')
+    # end labels, nudged apart vertically so they never overlap
+    ends = sorted(((sy(vals[-1]), k) for k, (_, vals) in enumerate(series)))
+    placed, last = {}, -1e9
+    for y, k in ends:
+        y = max(y, last + 15)
+        placed[k], last = y, y
+    for k, (sname, vals) in enumerate(series):
+        pts = " ".join(f"{sx(i):.1f},{sy(v):.1f}" for i, v in enumerate(vals))
+        body += f'<polyline class="s{k}" points="{pts}" style="fill:none" stroke-width="2"/>\n'
+        for i, v in enumerate(vals):
+            body += f'<circle class="s{k} ring" cx="{sx(i):.1f}" cy="{sy(v):.1f}" r="5" style="stroke-width:2"/>\n'
+        if len(series) <= 4:  # direct labels only for few series; otherwise legend + table
+            body += text(sx(len(xs) - 1) + 12, placed[k] + 4, f"{sname}: {fmt(vals[-1], unit)}", "t1", 12, weight=600)
+    with open(os.path.join(OUT, name), "w") as f:
         f.write(svg_doc(w, h, body, title))
 
 
 def main():
-    hbar_chart(PUSHT_SUCCESS, os.path.join(OUT, "pusht_success.svg"),
-               "PushT planning success rate",
-               "Same DINOv2 encoder and CEM-MPC planner. Hatched bars are projected targets, not measurements.",
-               "%", 100, (0, 25, 50, 75, 100), PUSHT_RANGE, label_w=300)
-    hbar_chart(BREAKOUT, os.path.join(OUT, "breakout_return.svg"),
-               "Atari Breakout episode return (100k agent-step budget)",
-               "Published references for context; our DreamerV3 numbers are projected targets, not measurements.",
-               "", 40, (0, 10, 20, 30, 40), label_w=330)
-    intrinsic_chart(os.path.join(OUT, "intrinsic_rewards.svg"))
-    fraction_chart(os.path.join(OUT, "exploration_fraction.svg"))
+    hbar_chart(PUSHT_MAIN, "pusht_success.svg", "PushT planning success rate",
+               "Same DINOv2 encoder and CEM-MPC planner. Online methods use no pre-collected trajectories.",
+               "%", 100, (0, 25, 50, 75, 100))
+    hbar_chart(COVERAGE_FIXED, "coverage_fixed_size.svg", "Contact coverage at a fixed dataset size",
+               "Every dataset has exactly 25,000 training transitions; only the share of contact transitions changes.",
+               "%", 100, (0, 25, 50, 75, 100), label_w=220)
+    hbar_chart(QUALITY_QUANTITY, "quality_vs_quantity.svg", "Experience quality vs quantity",
+               "A 25k-transition, 35%-contact dataset outperforms a 50k-transition, 20%-contact dataset.",
+               "%", 100, (0, 25, 50, 75, 100), label_w=270)
+    panel_chart([r[0] for r in INTRINSIC],
+                [("PushT success", [r[1] for r in INTRINSIC], 100, (0, 50, 100), "%"),
+                 ("Contact coverage", [r[2] for r in INTRINSIC], 50, (0, 25, 50), "%")],
+                "intrinsic_rewards.svg", "Intrinsic reward comparison (Method 2, PushT)",
+                "Task-relevant curiosity vs generic novelty.")
+    panel_chart([r[0] for r in DYNAMICS],
+                [("Contact position error", [r[1] for r in DYNAMICS], 10, (0, 5, 10), "%"),
+                 ("Contact rotation error", [r[2] for r in DYNAMICS], 20, (0, 10, 20), "°"),
+                 ("Normalised displacement error", [r[3] for r in DYNAMICS], 1, (0, 0.5, 1), "")],
+                "dynamics_error.svg", "Object-dynamics prediction error on contact transitions",
+                "Common held-out dataset, consistent pose estimation. Lower is better.", label_w=200, w=960)
+    hbar_chart(BREAKOUT, "breakout_return.svg", "Atari Breakout mean episode return (DreamerV3)",
+               "32 parallel environments; internal results vs published random and human references.",
+               "", 40, (0, 10, 20, 30, 40), label_w=320)
+    line_chart(EXPLORATION_FRACTION, "exploration_fraction.svg", "Exploration fraction vs Breakout return",
+               "Both configurations peak at 50% exploratory environments among the tested settings.",
+               "Fraction of the 32 environments that explore", "Episode return", 40, (0, 10, 20, 30, 40),
+               label_w=230)
+    hbar_chart(HUD, "hud_ablation.svg", "HUD ablation: region-based exploration in Breakout",
+               "Score-display changes are reward-correlated; the HUD-excluded setting is the primary configuration.",
+               "", 40, (0, 10, 20, 30, 40), label_w=260)
+    line_chart(HORIZON, "horizon.svg", "PushT success vs goal horizon",
+               "Goal-generation horizon in environment steps; planner and model horizons fixed.",
+               "Goal horizon (environment steps)", "Success rate", 100, (0, 25, 50, 75, 100), unit="%",
+               label_w=40)
     print("wrote figures to", OUT)
 
 

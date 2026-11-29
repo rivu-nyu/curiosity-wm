@@ -5,7 +5,7 @@ DreamerV3 writes ``metrics.jsonl`` in each logdir. We read the per-episode retur
 (``episode/score`` by default; evaluation runs may log ``eval_episode/score``), keep the
 episodes logged within the agent-step budget, and report the mean of the final
 ``--last`` episodes. Log dir names from ``run_breakout.sh`` encode the setting:
-``breakout_f<fraction>_<mask>_s<seed>``.
+``breakout_f<fraction>_<mask>_<regions>_s<seed>``.
 
     python -m dreamerv3_explore.collect_scores runs/dreamer --out runs/dreamer/results.csv
     python scripts/analyze_results.py runs/dreamer/results.csv
@@ -21,7 +21,7 @@ import re
 
 import numpy as np
 
-NAME = re.compile(r"breakout_f(?P<fraction>[\d.]+)_(?P<mask>[a-z_]+)_s(?P<seed>\d+)")
+NAME = re.compile(r"breakout_f(?P<fraction>[\d.]+)_(?P<mask>none|soft|hard)_(?P<regions>nohud|hud|whole)_s(?P<seed>\d+)")
 
 
 def read_scores(logdir: str, key: str, budget: float):
@@ -58,8 +58,8 @@ def main():
         if not scores:
             print(f"[skip] {d}: no '{args.key}' entries")
             continue
-        frac, mask = float(m["fraction"]), m["mask"]
-        variant = "vanilla" if frac == 0 else f"explore{int(frac * 100)}_{'mask_' + mask if mask != 'none' else 'nomask'}"
+        frac, mask, regions = float(m["fraction"]), m["mask"], m["regions"]
+        variant = "vanilla" if frac == 0 else f"explore{int(frac * 100)}_{regions}_{mask}"
         rows.append({
             "experiment": "breakout", "variant": variant, "pipeline": "dreamerv3", "seed": int(m["seed"]),
             "success_rate": "", "mean_return": float(np.mean(scores[-args.last:])), "run_dir": d,

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="294" viewBox="0 0 860 294" role="img" aria-label="HUD ablation: region-based exploration in Breakout">
+<title>HUD ablation: region-based exploration in Breakout</title>
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; }
+  .t1 { fill: #191919; }
+  .t2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; stroke-width: 1; }
+  .axis { stroke: #bdbdbd; stroke-width: 1; }
+  .published { fill: #257de0; }
+  .reported { fill: #00b894; }
+  .s0 { stroke: #257de0; fill: #257de0; }
+  .s1 { stroke: #f47230; fill: #f47230; }
+  .s2 { stroke: #00b894; fill: #00b894; }
+  .s3 { stroke: #f2a600; fill: #f2a600; }
+  .s4 { stroke: #ee7fac; fill: #ee7fac; }
+
+  .ring { stroke: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; }
+    .t1 { fill: #efefef; }
+    .t2 { fill: #9c9c9c; }
+    .grid { stroke: #2e2e2e; }
+    .axis { stroke: #4a4a4a; }
+    .published { fill: #338ced; }
+    .reported { fill: #00a888; }
+    .ring { stroke: #191919; }
+    .s0 { stroke: #338ced; fill: #338ced; }
+    .s1 { stroke: #e76624; fill: #e76624; }
+    .s2 { stroke: #00a888; fill: #00a888; }
+    .s3 { stroke: #d28e05; fill: #d28e05; }
+    .s4 { stroke: #e24d8b; fill: #e24d8b; }
+  }
+</style>
+<rect class="surface" width="860" height="294" rx="10"/>
+<text x="24.0" y="34.0" class="t1" font-size="17" text-anchor="start" font-weight="600">HUD ablation: region-based exploration in Breakout</text>
+<text x="24.0" y="56.0" class="t2" font-size="12.5" text-anchor="start" font-weight="400">Score-display changes are reward-correlated; the HUD-excluded setting is the primary configuration.</text>
+<rect class="reported" x="24" y="70" width="14" height="14" rx="3"/>
+<text x="44.0" y="81.0" class="t2" font-size="12" text-anchor="start" font-weight="400">Author-reported result</text>
+<line class="grid" x1="284.0" y1="90" x2="284.0" y2="248"/>
+<text x="284.0" y="266.0" class="t2" font-size="11.5" text-anchor="middle" font-weight="400">0</text>
+<line class="grid" x1="410.5" y1="90" x2="410.5" y2="248"/>
+<text x="410.5" y="266.0" class="t2" font-size="11.5" text-anchor="middle" font-weight="400">10</text>
+<line class="grid" x1="537.0" y1="90" x2="537.0" y2="248"/>
+<text x="537.0" y="266.0" class="t2" font-size="11.5" text-anchor="middle" font-weight="400">20</text>
+<line class="grid" x1="663.5" y1="90" x2="663.5" y2="248"/>
+<text x="663.5" y="266.0" class="t2" font-size="11.5" text-anchor="middle" font-weight="400">30</text>
+<line class="grid" x1="790.0" y1="90" x2="790.0" y2="248"/>
+<text x="790.0" y="266.0" class="t2" font-size="11.5" text-anchor="middle" font-weight="400">40</text>
+<line class="axis" x1="284" y1="90" x2="284" y2="248"/>
+<text x="272.0" y="119.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Vanilla policy collection</text>
+<path class="reported" d="M284.0,105.0 H558.3 Q562.3,105.0 562.3,109.0 V121.0 Q562.3,125.0 558.3,125.0 H284.0 Z"/>
+<text x="570.3" y="119.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">22</text>
+<text x="272.0" y="157.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Whole-frame pixel change</text>
+<path class="reported" d="M284.0,143.0 H596.2 Q600.2,143.0 600.2,147.0 V159.0 Q600.2,163.0 596.2,163.0 H284.0 Z"/>
+<text x="608.2" y="157.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">25</text>
+<text x="272.0" y="195.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Gameplay regions, HUD excluded</text>
+<path class="reported" d="M284.0,181.0 H634.2 Q638.2,181.0 638.2,185.0 V197.0 Q638.2,201.0 634.2,201.0 H284.0 Z"/>
+<text x="646.2" y="195.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">28</text>
+<text x="272.0" y="233.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Gameplay regions, HUD included</text>
+<path class="reported" d="M284.0,219.0 H659.5 Q663.5,219.0 663.5,223.0 V235.0 Q663.5,239.0 659.5,239.0 H284.0 Z"/>
+<text x="671.5" y="233.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">30</text>
+</svg>

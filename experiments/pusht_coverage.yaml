@@ -1,18 +1,22 @@
-# Finding 8, analysis 3: controlled subsets varying size and contact coverage independently.
-# Source data: the trajectories collected by the method / intrinsic-reward experiments.
+# Findings 2 and 3: controlled subsets that vary contact coverage at fixed size, and size
+# at fixed coverage. Source pool: trajectories collected by the method / intrinsic-reward runs.
 name: pusht_coverage
 base_config: configs/pusht.yaml
 run_root: runs/experiments/pusht_coverage
 seeds: [0, 1, 2]
 eval_episodes: 50
-# eval_data: [runs/eval_data]
+# eval_data: [runs/heldout/eval]
 
 subsets:
   source_data:
     - runs/experiments/pusht_methods/*/seed*/data/*
     - runs/experiments/pusht_intrinsic/*/seed*/data/*
   segment_len: 25                 # >= (num_hist + num_pred) * frameskip
-  sizes: [20000, 40000, 80000]    # transitions
-  coverages: [0.05, 0.15, 0.30]   # fraction of contact transitions
-  coverage_tolerance: 0.05
+  pairs:                          # [transitions, contact coverage]
+    - [25000, 0.10]               # Finding 2: fixed size, varying coverage
+    - [25000, 0.20]
+    - [25000, 0.35]
+    - [10000, 0.20]               # Finding 3: fixed coverage, varying size
+    - [50000, 0.20]
+  coverage_tolerance: 0.02
   seed: 0

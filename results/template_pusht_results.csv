@@ -1,0 +1,1 @@
+experiment,variant,pipeline,seed,success_rate,mean_return,transitions,contact_transitions,contact_coverage,contact_diversity,contact_error,free_error,contact_to_free_ratio,train_seconds,eval_seconds,run_dir
