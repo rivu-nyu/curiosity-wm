@@ -1,1 +1,0 @@
-label,seed,eval_seed,goal_horizon_env_steps,success_rate,retention,episodes,goal_source,planner_horizon_wm_steps,model_prediction_horizon_env_steps,exec_steps_wm,budget_env_steps,success_check,pos_tol,angle_tol_rad,ckpt

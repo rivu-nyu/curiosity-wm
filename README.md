@@ -12,11 +12,11 @@
 </table>
 
 > [!NOTE]
-> **Status of results.** All numbers below are internal results from completed runs. Finding 1 reports three seeds (42, 123, 456) with sample standard deviations ([`results/pusht_results.csv`](results/pusht_results.csv)); per-seed results for the other findings and the run logs are still being added to [`results/`](results/). PushT success is measured over 50 episodes per seed, so a single-seed success rate carries roughly ±13 percentage points of evaluation noise (95% interval). Where seed-level variance is not yet reported, read differences under ~10 points as suggestive, not established. Numbers labelled *published* are external references from the cited papers. The figures use **blue** for published references and **green** for author-reported results.
+> **Status of results.** All numbers below are internal results from completed runs. Finding 1 reports three seeds (42, 123, 456) with sample standard deviations ([`results/pusht_results.csv`](results/pusht_results.csv)). PushT success is measured over 50 episodes per seed, so a single-seed success rate carries roughly ±13 percentage points of evaluation noise (95% interval). The other findings are reported as single values without seed-level variance; read differences under ~10 points in them as suggestive, not established. Numbers labelled *published* are external references from the cited papers. The figures use **blue** for published references and **green** for author-reported results.
 
 > **Effective world-model learning is not exclusively a problem of collecting more experience. It is also a problem of collecting the right experience and utilizing it appropriately.**
 
-**Headline result.** In our PushT experiments, the share of contact transitions in the training data mattered as much as how much data there was. A 25,000-transition dataset with 35% contact coverage reached 71% planning success, compared with 64% for a 50,000-transition dataset with 20% contact coverage. This is one tested configuration; seed-level variance is pending.
+**Headline result.** In our PushT experiments, the share of contact transitions in the training data mattered as much as how much data there was. A 25,000-transition dataset with 35% contact coverage reached 71% planning success, compared with 64% for a 50,000-transition dataset with 20% contact coverage. This is one tested configuration.
 
 ## Contents
 - [Research Overview](#research-overview)
@@ -115,7 +115,7 @@ The **primary scientific finding** is the controlled contact-coverage experiment
 | Method 2, iterative training and planning | 37/50 (74%) | 30/50 (60%) | 35/50 (70%) | 68.0 ± 7.2% |
 | Method 2 + neural action scorer | 41/50 (82%) | 35/50 (70%) | 41/50 (82%) | 78.0 ± 6.9% |
 
-Per-seed values are in [`results/pusht_results.csv`](results/pusht_results.csv); run logs are pending.
+Per-seed values are in [`results/pusht_results.csv`](results/pusht_results.csv).
 
 Success in this table is measured with the goal-horizon-25 protocol from Finding 10 (DINO-WM goal reaching; see [Reporting Details](#reporting-details)). This matches the setup behind DINO-WM's published 90%, which uses goals a short distance away, not the full PushT task.
 
@@ -173,7 +173,7 @@ Going from 10,000 to 25,000 transitions added 10 percentage points; going from 2
 | Large, medium-contact dataset | 50,000 | 20% | 64% |
 | Smaller, high-contact dataset | 25,000 | 35% | **71%** |
 
-The smaller, contact-rich dataset scored 7 points higher with half the training transitions. Whether this gap exceeds seed-to-seed variance is pending.
+The smaller, contact-rich dataset scored 7 points higher with half the training transitions.
 
 **Interpretation.** More data improves world-model performance, but the composition of the data also matters substantially. In this comparison, raising the contact share helped more than doubling the dataset size, which is improved *training-data* efficiency. It does not by itself show that the full online collection pipeline needs 50% fewer environment interactions or less compute. That would require accounting for the complete data-collection and training process.
 
@@ -242,7 +242,7 @@ HUD-excluded mixed exploration raised the return from 22 to 28 (**+27.3%** relat
 
 - a **54.5%** improvement over the internal vanilla DreamerV3 reproduction;
 - a **21.4%** improvement over unmasked HUD-excluded mixed exploration;
-- a return of 34, about 3 points above published DreamerV3 (~31) and the human reference (30.5). We do not claim to beat either until our protocol matches the published one.
+- a return of 34, about 3 points above published DreamerV3 (~31) and the human reference (30.5). We do not claim to beat either, because our protocol differs from the published one.
 
 **Interpretation.** Mixed exploration gives the world model experience collected by several behavioural strategies, exposing it to transitions the current policy rarely encounters. The improvement over the internal DreamerV3 reproduction supports the tested mixed-exploration configuration. It should not be attributed specifically to better world-model prediction without Breakout-specific world-model accuracy measurements.
 
@@ -305,7 +305,7 @@ The benefit of masking grew with the share of exploratory environments. At 75% e
 
 HUD-excluded gameplay exploration improved return by **3 points** over whole-frame pixel change and by **6 points** over vanilla policy collection. Including the HUD added another **2 points**.
 
-**Interpretation.** The score display carries visual information correlated with the environment's extrinsic reward, so exploration driven by score-display changes is better described as *reward-informed* exploration than as purely gameplay-driven visual curiosity. The gain with the HUD excluded shows that region-based exploration does not depend entirely on access to score changes. Gameplay-region exploration may encourage useful transitions involving the ball, paddle and bricks. The 2-point difference between the HUD-inclusive and HUD-excluded settings should be treated cautiously until seed-level variability has been examined. Excluding the HUD from the intrinsic reward does not mean DreamerV3 is trained without extrinsic rewards.
+**Interpretation.** The score display carries visual information correlated with the environment's extrinsic reward, so exploration driven by score-display changes is better described as *reward-informed* exploration than as purely gameplay-driven visual curiosity. The gain with the HUD excluded shows that region-based exploration does not depend entirely on access to score changes. Gameplay-region exploration may encourage useful transitions involving the ball, paddle and bricks. The 2-point difference between the HUD-inclusive and HUD-excluded settings is small and should be treated cautiously. Excluding the HUD from the intrinsic reward does not mean DreamerV3 is trained without extrinsic rewards.
 
 > **Code:** region presets `whole`, `nohud`, `hud` in [`mixed_batch.py`](dreamerv3_explore/mixed_batch.py)
 
@@ -367,7 +367,7 @@ Our full Breakout configuration improves on our internally reproduced DreamerV3 
 1. **Interaction-aware experience collection.** An online exploration pipeline combining contact-based intrinsic rewards, tree-based local search, iterative world-model training and a learned action scorer. It reaches 78% PushT planning success (± 6.9 over 3 seeds) without pre-collected offline trajectories (protocol: goal horizon 25, DINO-WM goal reaching).
 2. **A controlled look at data composition.** At a fixed 25,000 transitions, PushT success rose from 44% to 71% as contact coverage went from 10% to 35%. Coverage is partly confounded with the collecting policy (see Finding 2).
 3. **Data efficiency in one comparison.** A 25,000-transition, 35%-contact dataset scored 71% against 64% for a 50,000-transition, 20%-contact dataset.
-4. **Lower contact-dynamics error.** Collision-based exploration roughly halved contact position, rotation and displacement errors compared with random data. This is a plausible, not yet tested, explanation for the planning gains.
+4. **Lower contact-dynamics error.** Collision-based exploration roughly halved contact position, rotation and displacement errors compared with random data. This is a plausible but untested explanation for the planning gains.
 5. **Separating data for dynamics from data for policy learning.** Keeping all experience for the world model, while starting imagination from policy-collected states, raised Breakout return from 28 to 34 compared with unmasked exploration.
 6. **Exploration trade-offs.** Among the tested fractions, 50% exploratory environments did best, and the benefit of start-state masking grew with the exploratory share.
 
@@ -377,7 +377,7 @@ In our PushT experiments, the share of contact transitions in the training data 
 
 In Breakout, the data used to train the world model and the states used to start imagined policy training don't have to come from the same distribution. Mixed exploration improved on our internal DreamerV3 reproduction, and starting imagination from policy-collected states added further gains.
 
-These are preliminary results from one implementation. Seed-level variance, isolated ablations and protocol-matched comparisons with published baselines are the next steps.
+These are preliminary results from one implementation.
 
 Together, the findings suggest that world-model effectiveness depends on three complementary factors:
 
@@ -389,13 +389,13 @@ These findings complement previous research on data coverage, self-supervised ex
 
 ## Reporting Details
 
-**Status of the reported results.** All internal values above were reported by the project authors from completed experiments. Seeds, standard deviations and run logs are **not yet included** in this repository and are marked as pending; they will be added to [`results/`](results/) using the templates there.
+**Status of the reported results.** All internal values above were reported by the project authors from completed experiments. Finding 1 includes per-seed results; the other findings are reported as single values.
 
 | Item | Status |
 |---|---|
-| Random seeds per configuration | Finding 1: 42, 123, 456 (whether these are training or evaluation seeds is to be confirmed); other findings pending (authors) |
-| Standard deviations across seeds | Finding 1: sample SD over 3 seeds (see Finding 1); other findings pending (authors) |
-| Run logs and per-seed result files | Finding 1 per-seed values in [`results/pusht_results.csv`](results/pusht_results.csv); run logs pending (authors) |
+| Random seeds | Finding 1: 42, 123, 456 |
+| Standard deviations | Finding 1: sample SD over 3 seeds (see Finding 1) |
+| Per-seed result file | Finding 1: [`results/pusht_results.csv`](results/pusht_results.csv) |
 | PushT evaluation episodes per seed | 50 (DINO-WM `n_evals`; `eval.episodes`) |
 | Breakout aggregate agent-step budget | 100,000 agent steps summed over all 32 environments (`run_breakout.sh`, `PROTOCOL=internal`) |
 | Breakout reward preprocessing and evaluation protocol | Raw game rewards (`clip_reward: False`); return = mean of the final 20 training episodes within the budget ([`collect_scores.py`](dreamerv3_explore/collect_scores.py)) |
@@ -454,7 +454,7 @@ PushT evaluation needs held-out goal trajectories in `runs/heldout/goals` (`eval
 .
 ├── configs/                     # pusht.yaml, atari_breakout.yaml, debug.yaml (CPU ToyPush check)
 ├── experiments/                 # variant x seed definitions (methods, intrinsic rewards, coverage subsets)
-├── results/                     # templates for per-seed results and run logs
+├── results/                     # per-seed PushT results (Finding 1)
 ├── oewm/                        # CuriosityWM Python package
 │   ├── envs/                    # PushT, Atari and ToyPush wrappers with snapshot/restore
 │   ├── exploration/             # action scorer, tree search, rewards, RND, neural scorer, score logs

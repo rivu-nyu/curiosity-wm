@@ -1,1 +1,0 @@
-experiment,variant,pipeline,seed,success_rate,mean_return,eval_protocol,protocol_steps,protocol_envs,protocol_train_ratio,protocol_repeat,protocol_sticky,protocol_actions,protocol_gray,run_dir
