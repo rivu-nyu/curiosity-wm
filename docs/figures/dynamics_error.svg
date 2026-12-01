@@ -9,6 +9,7 @@
   .axis { stroke: #bdbdbd; stroke-width: 1; }
   .published { fill: #257de0; }
   .reported { fill: #00b894; }
+  .err { stroke: #191919; stroke-width: 1.5; }
   .s0 { stroke: #257de0; fill: #257de0; }
   .s1 { stroke: #f47230; fill: #f47230; }
   .s2 { stroke: #00b894; fill: #00b894; }
@@ -24,6 +25,7 @@
     .axis { stroke: #4a4a4a; }
     .published { fill: #338ced; }
     .reported { fill: #00a888; }
+    .err { stroke: #efefef; }
     .ring { stroke: #191919; }
     .s0 { stroke: #338ced; fill: #338ced; }
     .s1 { stroke: #e76624; fill: #e76624; }

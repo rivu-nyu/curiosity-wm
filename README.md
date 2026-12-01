@@ -12,7 +12,7 @@
 </table>
 
 > [!NOTE]
-> **Status of results.** All numbers below are internal results from completed runs. Seed counts, per-seed results and standard deviations are still being added to [`results/`](results/). PushT success is measured over 50 episodes per seed, so a single-seed success rate carries roughly ±13 percentage points of evaluation noise (95% interval). Until seed-level variance is reported, read differences under ~10 points as suggestive, not established. Numbers labelled *published* are external references from the cited papers. The figures use **blue** for published references and **green** for author-reported results.
+> **Status of results.** All numbers below are internal results from completed runs. Finding 1 reports three seeds (42, 123, 456) with sample standard deviations ([`results/pusht_results.csv`](results/pusht_results.csv)); per-seed results for the other findings and the run logs are still being added to [`results/`](results/). PushT success is measured over 50 episodes per seed, so a single-seed success rate carries roughly ±13 percentage points of evaluation noise (95% interval). Where seed-level variance is not yet reported, read differences under ~10 points as suggestive, not established. Numbers labelled *published* are external references from the cited papers. The figures use **blue** for published references and **green** for author-reported results.
 
 > **Effective world-model learning is not exclusively a problem of collecting more experience. It is also a problem of collecting the right experience and utilizing it appropriately.**
 
@@ -96,18 +96,30 @@ The **primary scientific finding** is the controlled contact-coverage experiment
 
 <p align="center"><img src="docs/figures/pusht_success.svg" width="860" alt="PushT planning success by method"/></p>
 
-| Method | Training data | Success rate | Source |
-|---|---|---:|---|
-| DINO-WM, expert dataset | Offline | 90% | Published (Zhou et al.); our internal evaluation also gives 90% (Finding 10) |
-| DINO-WM, random dataset | Offline | 35% | Internal |
-| Method 1, greedy action scorer | Online | 15% | Internal |
-| Method 1 + tree search + collision reward | Online | 55% | Internal |
-| Method 2, iterative training and planning | Online | 68% | Internal |
-| Method 2 + neural action scorer | Online | 78% | Internal |
+| Method | Training data | Success rate | ± SD (3 seeds) | Source |
+|---|---|---:|---:|---|
+| DINO-WM, expert dataset | Offline | 90% | — | Published (Zhou et al.); our internal evaluation also gives 90% (Finding 10) |
+| DINO-WM, random dataset | Offline | 35% | 6.1 | Internal |
+| Method 1, greedy action scorer | Online | 15% | 4.2 | Internal |
+| Method 1 + tree search + collision reward | Online | 55% | 6.1 | Internal |
+| Method 2, iterative training and planning | Online | 68% | 7.2 | Internal |
+| Method 2 + neural action scorer | Online | 78% | 6.9 | Internal |
+
+**Per-seed results** (successful episodes out of 50 per seed; SD = sample standard deviation over the three seeds, in percentage points). Success rates in the table above are these means rounded to whole percentages.
+
+| Method | Seed 42 | Seed 123 | Seed 456 | Mean ± SD |
+|---|---:|---:|---:|---:|
+| DINO-WM, random dataset | 14/50 (28%) | 18/50 (36%) | 20/50 (40%) | 34.7 ± 6.1% |
+| Method 1, greedy action scorer | 5/50 (10%) | 8/50 (16%) | 9/50 (18%) | 14.7 ± 4.2% |
+| Method 1 + tree search + collision reward | 24/50 (48%) | 28/50 (56%) | 30/50 (60%) | 54.7 ± 6.1% |
+| Method 2, iterative training and planning | 37/50 (74%) | 30/50 (60%) | 35/50 (70%) | 68.0 ± 7.2% |
+| Method 2 + neural action scorer | 41/50 (82%) | 35/50 (70%) | 41/50 (82%) | 78.0 ± 6.9% |
+
+Per-seed values are in [`results/pusht_results.csv`](results/pusht_results.csv); run logs are pending.
 
 Success in this table is measured with the goal-horizon-25 protocol from Finding 10 (DINO-WM goal reaching; see [Reporting Details](#reporting-details)). This matches the setup behind DINO-WM's published 90%, which uses goals a short distance away, not the full PushT task.
 
-Our initial greedy exploration produced insufficiently diverse trajectories, limiting exposure to meaningful object interactions. Adding tree-search-based exploration and collision rewards raised PushT success from 15% to 55% (+40 percentage points). Iterative training and planning raised it to 68%, and the neural action scorer to **78%** (+10 points over Method 2).
+Our initial greedy exploration produced insufficiently diverse trajectories, limiting exposure to meaningful object interactions. Adding tree-search-based exploration and collision rewards raised PushT success from 15% to 55% (+40 percentage points). Iterative training and planning raised it to 68%, and the neural action scorer to **78%** (+10 points over Method 2). Pooling the 150 evaluation episodes per method (two-proportion z-test), the tree-search step is clearly significant (p < 0.001), the Method 2 step likely so (p ≈ 0.02), and the neural-scorer step borderline (p ≈ 0.05). The pooled test treats episodes as independent and ignores seed-to-seed variation, so the neural-scorer gain should be read as suggestive.
 
 The complete CuriosityWM configuration achieves:
 
@@ -352,7 +364,7 @@ Our full Breakout configuration improves on our internally reproduced DreamerV3 
 
 ## Primary Scientific Contributions
 
-1. **Interaction-aware experience collection.** An online exploration pipeline combining contact-based intrinsic rewards, tree-based local search, iterative world-model training and a learned action scorer. It reaches 78% PushT planning success without pre-collected offline trajectories (protocol: goal horizon 25, DINO-WM goal reaching).
+1. **Interaction-aware experience collection.** An online exploration pipeline combining contact-based intrinsic rewards, tree-based local search, iterative world-model training and a learned action scorer. It reaches 78% PushT planning success (± 6.9 over 3 seeds) without pre-collected offline trajectories (protocol: goal horizon 25, DINO-WM goal reaching).
 2. **A controlled look at data composition.** At a fixed 25,000 transitions, PushT success rose from 44% to 71% as contact coverage went from 10% to 35%. Coverage is partly confounded with the collecting policy (see Finding 2).
 3. **Data efficiency in one comparison.** A 25,000-transition, 35%-contact dataset scored 71% against 64% for a 50,000-transition, 20%-contact dataset.
 4. **Lower contact-dynamics error.** Collision-based exploration roughly halved contact position, rotation and displacement errors compared with random data. This is a plausible, not yet tested, explanation for the planning gains.
@@ -381,9 +393,9 @@ These findings complement previous research on data coverage, self-supervised ex
 
 | Item | Status |
 |---|---|
-| Random seeds per configuration | Pending (authors) |
-| Standard deviations across seeds | Pending (authors) |
-| Run logs and per-seed result files | Pending (authors) |
+| Random seeds per configuration | Finding 1: 42, 123, 456 (whether these are training or evaluation seeds is to be confirmed); other findings pending (authors) |
+| Standard deviations across seeds | Finding 1: sample SD over 3 seeds (see Finding 1); other findings pending (authors) |
+| Run logs and per-seed result files | Finding 1 per-seed values in [`results/pusht_results.csv`](results/pusht_results.csv); run logs pending (authors) |
 | PushT evaluation episodes per seed | 50 (DINO-WM `n_evals`; `eval.episodes`) |
 | Breakout aggregate agent-step budget | 100,000 agent steps summed over all 32 environments (`run_breakout.sh`, `PROTOCOL=internal`) |
 | Breakout reward preprocessing and evaluation protocol | Raw game rewards (`clip_reward: False`); return = mean of the final 20 training episodes within the budget ([`collect_scores.py`](dreamerv3_explore/collect_scores.py)) |

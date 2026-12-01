@@ -9,6 +9,7 @@
   .axis { stroke: #bdbdbd; stroke-width: 1; }
   .published { fill: #257de0; }
   .reported { fill: #00b894; }
+  .err { stroke: #191919; stroke-width: 1.5; }
   .s0 { stroke: #257de0; fill: #257de0; }
   .s1 { stroke: #f47230; fill: #f47230; }
   .s2 { stroke: #00b894; fill: #00b894; }
@@ -24,6 +25,7 @@
     .axis { stroke: #4a4a4a; }
     .published { fill: #338ced; }
     .reported { fill: #00a888; }
+    .err { stroke: #efefef; }
     .ring { stroke: #191919; }
     .s0 { stroke: #338ced; fill: #338ced; }
     .s1 { stroke: #e76624; fill: #e76624; }
@@ -34,7 +36,7 @@
 </style>
 <rect class="surface" width="860" height="370" rx="10"/>
 <text x="24.0" y="34.0" class="t1" font-size="17" text-anchor="start" font-weight="600">PushT planning success rate</text>
-<text x="24.0" y="56.0" class="t2" font-size="12.5" text-anchor="start" font-weight="400">Same DINOv2 encoder and CEM-MPC planner. Online methods use no pre-collected trajectories.</text>
+<text x="24.0" y="56.0" class="t2" font-size="12.5" text-anchor="start" font-weight="400">Error bars: ±1 sample SD over 3 seeds (50 episodes each). Published DINO-WM value has no seed data.</text>
 <rect class="published" x="24" y="70" width="14" height="14" rx="3"/>
 <text x="44.0" y="81.0" class="t2" font-size="12" text-anchor="start" font-weight="400">Published reference</text>
 <rect class="reported" x="199.0" y="70" width="14" height="14" rx="3"/>
@@ -55,17 +57,22 @@
 <text x="751.4" y="119.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">90%</text>
 <text x="312.0" y="157.5" class="t1" font-size="13" text-anchor="end" font-weight="400">DINO-WM, random data (offline)</text>
 <path class="reported" d="M324.0,143.0 H483.1 Q487.1,143.0 487.1,147.0 V159.0 Q487.1,163.0 483.1,163.0 H324.0 Z"/>
-<text x="495.1" y="157.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">35%</text>
+<line class="err" x1="458.7" y1="153.0" x2="515.5" y2="153.0"/><line class="err" x1="458.7" y1="147.0" x2="458.7" y2="159.0"/><line class="err" x1="515.5" y1="147.0" x2="515.5" y2="159.0"/>
+<text x="523.5" y="157.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">35% ± 6.1</text>
 <text x="312.0" y="195.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Method 1: greedy action scorer</text>
 <path class="reported" d="M324.0,181.0 H389.9 Q393.9,181.0 393.9,185.0 V197.0 Q393.9,201.0 389.9,201.0 H324.0 Z"/>
-<text x="401.9" y="195.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">15%</text>
+<line class="err" x1="374.3" y1="191.0" x2="413.5" y2="191.0"/><line class="err" x1="374.3" y1="185.0" x2="374.3" y2="197.0"/><line class="err" x1="413.5" y1="185.0" x2="413.5" y2="197.0"/>
+<text x="421.5" y="195.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">15% ± 4.2</text>
 <text x="312.0" y="233.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Method 1 + tree search + collision reward</text>
 <path class="reported" d="M324.0,219.0 H576.3 Q580.3,219.0 580.3,223.0 V235.0 Q580.3,239.0 576.3,239.0 H324.0 Z"/>
-<text x="588.3" y="233.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">55%</text>
+<line class="err" x1="551.9" y1="229.0" x2="608.7" y2="229.0"/><line class="err" x1="551.9" y1="223.0" x2="551.9" y2="235.0"/><line class="err" x1="608.7" y1="223.0" x2="608.7" y2="235.0"/>
+<text x="616.7" y="233.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">55% ± 6.1</text>
 <text x="312.0" y="271.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Method 2: iterative training + planning</text>
 <path class="reported" d="M324.0,257.0 H636.9 Q640.9,257.0 640.9,261.0 V273.0 Q640.9,277.0 636.9,277.0 H324.0 Z"/>
-<text x="648.9" y="271.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">68%</text>
+<line class="err" x1="607.3" y1="267.0" x2="674.4" y2="267.0"/><line class="err" x1="607.3" y1="261.0" x2="607.3" y2="273.0"/><line class="err" x1="674.4" y1="261.0" x2="674.4" y2="273.0"/>
+<text x="682.4" y="271.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">68% ± 7.2</text>
 <text x="312.0" y="309.5" class="t1" font-size="13" text-anchor="end" font-weight="400">Method 2 + neural action scorer</text>
 <path class="reported" d="M324.0,295.0 H683.5 Q687.5,295.0 687.5,299.0 V311.0 Q687.5,315.0 683.5,315.0 H324.0 Z"/>
-<text x="695.5" y="309.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">78%</text>
+<line class="err" x1="655.3" y1="305.0" x2="719.6" y2="305.0"/><line class="err" x1="655.3" y1="299.0" x2="655.3" y2="311.0"/><line class="err" x1="719.6" y1="299.0" x2="719.6" y2="311.0"/>
+<text x="727.6" y="309.5" class="t1" font-size="12.5" text-anchor="start" font-weight="600">78% ± 6.9</text>
 </svg>

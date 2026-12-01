@@ -10,7 +10,7 @@ python scripts/analyze_results.py results/pusht_results.csv results/breakout_res
 
 | File | Content | Findings |
 |---|---|---|
-| `pusht_results.csv` | PushT success per configuration and seed (`template_pusht_results.csv`) | 1–4 |
+| `pusht_results.csv` | PushT success per configuration and seed. Contains Finding 1 (5 methods × seeds 42, 123, 456; 50 episodes each). Run logs pending | 1–4 |
 | `dynamics_results.csv` | Object-dynamics errors per configuration and seed (`template_dynamics_results.csv`) | 5 |
 | `breakout_results.csv` | Breakout return per configuration and seed (`template_breakout_results.csv`) | 6–9 |
 | `horizon_results.csv` | Success per goal horizon and seed (`template_horizon_results.csv`) | 10 |

@@ -16,6 +16,13 @@ from html import escape
 OUT = os.path.dirname(os.path.abspath(__file__))
 
 # ============================================================================ DATA
+PUSHT_SD = {  # Finding 1: sample SD over seeds 42, 123, 456 (results/pusht_results.csv)
+    "DINO-WM, random data (offline)": 6.1,
+    "Method 1: greedy action scorer": 4.2,
+    "Method 1 + tree search + collision reward": 6.1,
+    "Method 2: iterative training + planning": 7.2,
+    "Method 2 + neural action scorer": 6.9,
+}
 PUSHT_MAIN = [  # Finding 1
     ("DINO-WM, expert data (offline)", 90, "published"),
     ("DINO-WM, random data (offline)", 35, "reported"),
@@ -91,6 +98,7 @@ CSS = f"""
   .axis {{ stroke: #bdbdbd; stroke-width: 1; }}
   .published {{ fill: #257de0; }}
   .reported {{ fill: #00b894; }}
+  .err {{ stroke: #191919; stroke-width: 1.5; }}
 """ + "".join(f"  .s{i} {{ stroke: {c}; fill: {c}; }}\n" for i, c in enumerate(SERIES_LIGHT)) + """
   .ring { stroke: #ffffff; }
   @media (prefers-color-scheme: dark) {
@@ -101,6 +109,7 @@ CSS = f"""
     .axis { stroke: #4a4a4a; }
     .published { fill: #338ced; }
     .reported { fill: #00a888; }
+    .err { stroke: #efefef; }
     .ring { stroke: #191919; }
 """ + "".join(f"    .s{i} {{ stroke: {c}; fill: {c}; }}\n" for i, c in enumerate(SERIES_DARK)) + "  }\n"
 LABELS = {"published": "Published reference", "reported": "Author-reported result"}
@@ -141,7 +150,8 @@ def fmt(v, unit):
     return f"{v:g}{unit}"
 
 
-def hbar_chart(rows, name, title, subtitle, unit, vmax, ticks, label_w=300, w=860):
+def hbar_chart(rows, name, title, subtitle, unit, vmax, ticks, label_w=300, w=860, errors=None):
+    errors = errors or {}
     top, row_h, bar_h = 96, 38, 20
     plot_x, plot_w = label_w + 24, w - label_w - 24 - 70
     h = top + row_h * len(rows) + 46
@@ -157,7 +167,15 @@ def hbar_chart(rows, name, title, subtitle, unit, vmax, ticks, label_w=300, w=86
         y = top + i * row_h + (row_h - bar_h) / 2
         body += text(label_w + 12, y + bar_h / 2 + 4.5, label, "t1", 13, "end")
         body += f'<path class="{status}" d="{bar_path(plot_x, y, sx(v) - plot_x, bar_h)}"/>\n'
-        body += text(sx(v) + 8, y + bar_h / 2 + 4.5, fmt(v, unit), "t1", 12.5, weight=600)
+        if label in errors:  # +-1 SD whisker centred on the mean
+            e, cy = errors[label], y + bar_h / 2
+            lo, hi = sx(max(v - e, 0)), sx(v + e)
+            body += (f'<line class="err" x1="{lo:.1f}" y1="{cy}" x2="{hi:.1f}" y2="{cy}"/>'
+                     f'<line class="err" x1="{lo:.1f}" y1="{cy - 6}" x2="{lo:.1f}" y2="{cy + 6}"/>'
+                     f'<line class="err" x1="{hi:.1f}" y1="{cy - 6}" x2="{hi:.1f}" y2="{cy + 6}"/>\n')
+            body += text(hi + 8, cy + 4.5, f"{fmt(v, unit)} ± {e:g}", "t1", 12.5, weight=600)
+        else:
+            body += text(sx(v) + 8, y + bar_h / 2 + 4.5, fmt(v, unit), "t1", 12.5, weight=600)
     with open(os.path.join(OUT, name), "w") as f:
         f.write(svg_doc(w, h, body, title))
 
@@ -233,8 +251,8 @@ def line_chart(data, name, title, subtitle, xlabel, ylabel, vmax, yticks, unit="
 
 def main():
     hbar_chart(PUSHT_MAIN, "pusht_success.svg", "PushT planning success rate",
-               "Same DINOv2 encoder and CEM-MPC planner. Online methods use no pre-collected trajectories.",
-               "%", 100, (0, 25, 50, 75, 100))
+               "Error bars: ±1 sample SD over 3 seeds (50 episodes each). Published DINO-WM value has no seed data.",
+               "%", 100, (0, 25, 50, 75, 100), errors=PUSHT_SD)
     hbar_chart(COVERAGE_FIXED, "coverage_fixed_size.svg", "Contact coverage at a fixed dataset size",
                "Every dataset has exactly 25,000 training transitions; only the share of contact transitions changes.",
                "%", 100, (0, 25, 50, 75, 100), label_w=220)
