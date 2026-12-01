@@ -11,24 +11,27 @@
   </tr>
 </table>
 
+> [!NOTE]
+> **Status of results.** All numbers below are internal results from completed runs. Seed counts, per-seed results and standard deviations are still being added to [`results/`](results/). PushT success is measured over 50 episodes per seed, so a single-seed success rate carries roughly ±13 percentage points of evaluation noise (95% interval). Until seed-level variance is reported, read differences under ~10 points as suggestive, not established. Numbers labelled *published* are external references from the cited papers. The figures use **blue** for published references and **green** for author-reported results.
+
 > **Effective world-model learning is not exclusively a problem of collecting more experience. It is also a problem of collecting the right experience and utilizing it appropriately.**
 
-**Headline finding.** Task-relevant interaction coverage improves the effectiveness of world-model learning beyond dataset size alone. An interaction-rich training dataset can outperform a dataset twice its size: in PushT, a 25,000-transition dataset with 35% contact coverage reaches **71%** planning success, compared with **64%** for a 50,000-transition dataset with 20% contact coverage.
+**Headline result.** In our PushT experiments, the share of contact transitions in the training data mattered as much as how much data there was. A 25,000-transition dataset with 35% contact coverage reached 71% planning success, compared with 64% for a 50,000-transition dataset with 20% contact coverage. This is one tested configuration; seed-level variance is pending.
 
 ## Contents
 - [Research Overview](#research-overview)
 - [Method Overview](#method-overview)
 - [Findings](#findings)
-  1. [Structured curiosity improves online world-model planning](#finding-1-structured-curiosity-improves-online-world-model-planning)
-  2. [Task-relevant interaction coverage improves planning independently of dataset size](#finding-2-task-relevant-interaction-coverage-improves-planning-independently-of-dataset-size)
-  3. [Interaction-rich datasets can outperform larger datasets](#finding-3-interaction-rich-datasets-can-outperform-larger-datasets)
-  4. [Task-specific curiosity outperforms generic visual novelty](#finding-4-task-specific-curiosity-outperforms-generic-visual-novelty)
-  5. [Contact-aware exploration improves physical dynamics prediction](#finding-5-contact-aware-exploration-improves-physical-dynamics-prediction)
-  6. [Mixed exploration improves DreamerV3 performance in Breakout](#finding-6-mixed-exploration-improves-dreamerv3-performance-in-breakout)
-  7. [Selective imagination start-state sampling improves actor–critic performance](#finding-7-selective-imagination-start-state-sampling-improves-actorcritic-performance)
-  8. [The relationship between exploration and performance is non-monotonic](#finding-8-the-relationship-between-exploration-and-performance-is-non-monotonic)
-  9. [Gameplay-driven curiosity remains effective without score information](#finding-9-gameplay-driven-curiosity-remains-effective-without-score-information)
-  10. [Interaction-aware learning improves relative long-horizon planning robustness](#finding-10-interaction-aware-learning-improves-relative-long-horizon-planning-robustness)
+  1. [Structured online exploration raised PushT planning success over random-data training](#finding-1-structured-online-exploration-raised-pusht-planning-success-over-random-data-training)
+  2. [At a fixed dataset size, higher contact coverage went with higher planning success](#finding-2-at-a-fixed-dataset-size-higher-contact-coverage-went-with-higher-planning-success)
+  3. [A smaller, contact-rich dataset beat a dataset twice its size in one tested comparison](#finding-3-a-smaller-contact-rich-dataset-beat-a-dataset-twice-its-size-in-one-tested-comparison)
+  4. [A contact-based intrinsic reward beat pixel-change and RND rewards in PushT](#finding-4-a-contact-based-intrinsic-reward-beat-pixel-change-and-rnd-rewards-in-pusht)
+  5. [Collision-based exploration went with lower contact-dynamics prediction error](#finding-5-collision-based-exploration-went-with-lower-contact-dynamics-prediction-error)
+  6. [Mixed exploration improved on our internal DreamerV3 reproduction in Breakout](#finding-6-mixed-exploration-improved-on-our-internal-dreamerv3-reproduction-in-breakout)
+  7. [Starting imagination from policy-collected states improved Breakout return in our setup](#finding-7-starting-imagination-from-policy-collected-states-improved-breakout-return-in-our-setup)
+  8. [Return peaked at 50% exploratory environments among the tested fractions](#finding-8-return-peaked-at-50-exploratory-environments-among-the-tested-fractions)
+  9. [Region-based exploration helped even with the score display excluded](#finding-9-region-based-exploration-helped-even-with-the-score-display-excluded)
+  10. [Success fell with goal horizon for all methods, and fell more slowly for the full configuration](#finding-10-success-fell-with-goal-horizon-for-all-methods-and-fell-more-slowly-for-the-full-configuration)
 - [Comparison with Published Atari Breakout Baselines](#comparison-with-published-atari-breakout-baselines)
 - [Primary Scientific Contributions](#primary-scientific-contributions)
 - [Final Research Conclusion](#final-research-conclusion)
@@ -89,7 +92,7 @@ Our experiments address three questions:
 
 The **primary scientific finding** is the controlled contact-coverage experiment (Findings 2 and 3). Object-dynamics prediction accuracy (Finding 5) is supporting mechanistic evidence. The Breakout exploration and start-state sampling experiments (Findings 6–9) are complementary contributions.
 
-### Finding 1: Structured curiosity improves online world-model planning
+### Finding 1: Structured online exploration raised PushT planning success over random-data training
 
 <p align="center"><img src="docs/figures/pusht_success.svg" width="860" alt="PushT planning success by method"/></p>
 
@@ -102,24 +105,26 @@ The **primary scientific finding** is the controlled contact-coverage experiment
 | Method 2, iterative training and planning | Online | 68% | Internal |
 | Method 2 + neural action scorer | Online | 78% | Internal |
 
+Success in this table is measured with the goal-horizon-25 protocol from Finding 10 (DINO-WM goal reaching; see [Reporting Details](#reporting-details)). This matches the setup behind DINO-WM's published 90%, which uses goals a short distance away, not the full PushT task.
+
 Our initial greedy exploration produced insufficiently diverse trajectories, limiting exposure to meaningful object interactions. Adding tree-search-based exploration and collision rewards raised PushT success from 15% to 55% (+40 percentage points). Iterative training and planning raised it to 68%, and the neural action scorer to **78%** (+10 points over Method 2).
 
 The complete CuriosityWM configuration achieves:
 
 - **78%** PushT planning success;
 - **43 percentage points** higher success than the offline random-data baseline (about **2.23×** its success rate);
-- about **86.7%** of the published expert-trained DINO-WM reference performance;
+- about **86.7%** of our internally evaluated expert-data DINO-WM under the same protocol (90%);
 - no pre-collected offline training trajectories.
 
-**Interpretation.** These results support structured online experience collection for learning latent environment dynamics. The progression suggests that exploration diversity, physical interactions and iterative model updates all contribute to more effective planning. Because several architectural changes are introduced together, the overall improvement should not be attributed to any single component without an isolated ablation.
+**Interpretation.** These results are consistent with structured online collection helping latent dynamics learning. Several components were added together, so the gain cannot be credited to any single component without isolated ablations.
 
 **Related work.** DINO-WM (Zhou et al., ICML 2025) shows that pretrained visual representations support accurate dynamics prediction and zero-shot, goal-conditioned visual planning. CuriosityWM does not replace DINO-WM's representation-learning architecture. It investigates how the training experience for such a model can be collected through structured online interaction.
 
 > **Code:** [`tree_search.py`](oewm/exploration/tree_search.py) · [`rewards.py`](oewm/exploration/rewards.py) · [`neural_scorer.py`](oewm/exploration/neural_scorer.py) · [`iterative_train.py`](scripts/iterative_train.py) · experiment [`pusht_methods.yaml`](experiments/pusht_methods.yaml)
 
-### Finding 2: Task-relevant interaction coverage improves planning independently of dataset size
+### Finding 2: At a fixed dataset size, higher contact coverage went with higher planning success
 
-All three datasets contain exactly **25,000** training transitions; only their contact coverage differs.
+All three datasets contain exactly **25,000** training transitions; only their contact coverage differs. Subsets were constructed by cutting every trajectory from the pooled Finding 1 and Finding 4 runs (all methods, intrinsic rewards and seeds, including planned trajectories) into non-overlapping 25-transition segments, then adding segments greedily: while the running contact coverage is below the target, the unused segment with the highest contact fraction is added, otherwise the one with the lowest, until the transition budget is reached (fixed sampling seed; [`subsets.py`](oewm/analysis/subsets.py), [`coverage_study.py`](scripts/coverage_study.py)). Because contact-rich transitions come mostly from collision-reward runs, contact coverage is partly confounded with the collecting policy and state distribution. This is a controlled comparison of dataset size, not a fully isolated test of contact coverage.
 
 <p align="center"><img src="docs/figures/coverage_fixed_size.svg" width="860" alt="PushT success vs contact coverage at fixed dataset size"/></p>
 
@@ -131,13 +136,13 @@ All three datasets contain exactly **25,000** training transitions; only their c
 
 Raising contact coverage from 10% to 35% increased PushT success from 44% to 71%: **+27 percentage points**, a **61.4% relative improvement**, with no additional training transitions. Going from 10% to 20% added 13 points, and from 20% to 35% another 14 points.
 
-**Interpretation.** Datasets of identical size can lead to substantially different planning performance depending on the interactions they contain. In PushT, contact transitions carry information about object displacement, rotation, and how agent actions translate into object motion. Free-motion transitions still teach agent movement, but not contact-dependent object dynamics. This controlled comparison supports the conclusion that task-relevant interaction coverage contributes to planning performance beyond dataset size alone. The conclusion applies to the tested dataset construction and evaluation settings. Other properties of the data, such as interaction diversity and trajectory distribution, may also contribute.
+**Interpretation.** Datasets of identical size can lead to substantially different planning performance depending on the interactions they contain. In PushT, contact transitions carry information about object displacement, rotation, and how agent actions translate into object motion. Free-motion transitions still teach agent movement, but not contact-dependent object dynamics. At equal dataset size, higher contact coverage went with higher planning success in this setup. The conclusion applies to the tested dataset construction and evaluation settings. Other properties of the data, such as interaction diversity and trajectory distribution, may also contribute.
 
 **Related work.** Chen et al. (*Offline vs. Online Learning in Model-based RL: Lessons for Data Collection Strategies*, RLC 2025) identify limited state-space coverage as an important source of mismatch between imagined and real trajectories. We extend that direction by measuring coverage of a specific class of dynamics-relevant events, physical contact between objects, rather than state coverage as a broad dataset property.
 
 > **Code:** [`analysis/subsets.py`](oewm/analysis/subsets.py) (controlled subsets) · [`analysis/coverage.py`](oewm/analysis/coverage.py) · [`coverage_study.py`](scripts/coverage_study.py) · experiment [`pusht_coverage.yaml`](experiments/pusht_coverage.yaml)
 
-### Finding 3: Interaction-rich datasets can outperform larger datasets
+### Finding 3: A smaller, contact-rich dataset beat a dataset twice its size in one tested comparison
 
 Contact coverage is held at about 20% while the dataset size varies.
 
@@ -156,13 +161,15 @@ Going from 10,000 to 25,000 transitions added 10 percentage points; going from 2
 | Large, medium-contact dataset | 50,000 | 20% | 64% |
 | Smaller, high-contact dataset | 25,000 | 35% | **71%** |
 
-The smaller, interaction-rich dataset outperformed the larger one by **7 percentage points with 50% fewer training transitions**.
+The smaller, contact-rich dataset scored 7 points higher with half the training transitions. Whether this gap exceeds seed-to-seed variance is pending.
 
-**Interpretation.** More data improves world-model performance, but the composition of the data also matters substantially. In the tested configurations, raising the share of task-relevant interactions improved planning more than adding transitions did, which is improved *training-data* efficiency in this controlled comparison. It does not by itself show that the full online collection pipeline needs 50% fewer environment interactions or less compute. That would require accounting for the complete data-collection and training process.
+**Interpretation.** More data improves world-model performance, but the composition of the data also matters substantially. In this comparison, raising the contact share helped more than doubling the dataset size, which is improved *training-data* efficiency. It does not by itself show that the full online collection pipeline needs 50% fewer environment interactions or less compute. That would require accounting for the complete data-collection and training process.
 
 **Related work.** DINO-WM's dataset-scaling experiments show that more training data improves visual prediction and planning. Our findings complement rather than contradict this: DINO-WM studies how performance scales with dataset *size*, while CuriosityWM studies how the *composition* of a fixed-size dataset affects learning. Together they suggest that both size and relevance should be considered when designing world-model learning systems.
 
-### Finding 4: Task-specific curiosity outperforms generic visual novelty
+### Finding 4: A contact-based intrinsic reward beat pixel-change and RND rewards in PushT
+
+All rows use Method 2 without the neural scorer (`pipeline: method2` in [`pusht_intrinsic.yaml`](experiments/pusht_intrinsic.yaml), `iterative.neural_scorer: false` in [`configs/pusht.yaml`](configs/pusht.yaml)) with only the intrinsic reward changed.
 
 <p align="center"><img src="docs/figures/intrinsic_rewards.svg" width="860" alt="Intrinsic reward ablation"/></p>
 
@@ -181,7 +188,7 @@ The collision reward achieved the highest success and contact coverage among the
 
 > **Code:** [`rewards.py`](oewm/exploration/rewards.py) (`none`, `pixel_change`, `collisions`) · [`rnd.py`](oewm/exploration/rnd.py) · experiment [`pusht_intrinsic.yaml`](experiments/pusht_intrinsic.yaml)
 
-### Finding 5: Contact-aware exploration improves physical dynamics prediction
+### Finding 5: Collision-based exploration went with lower contact-dynamics prediction error
 
 Trained world models are evaluated on a common held-out dataset with a consistent pose-estimation procedure. Position errors are normalised by workspace width, rotation errors are in degrees, and displacement errors are normalised by the actual object movement.
 
@@ -197,13 +204,13 @@ Trained world models are evaluated on a common held-out dataset with a consisten
 
 Compared with offline random data, collision-based curiosity reduced position error by **50%**, rotation error by **53.3%** and normalised displacement error by **52.6%**. Compared with RND curiosity, it reduced position error by about **28.1%** and normalised displacement error by about **30.2%**.
 
-**Interpretation.** The improvement goes beyond task success: collision-aware exploration also predicts physical object motion more accurately during contact. That offers a plausible mechanistic explanation for the planning gains, because a world model that predicts object displacement and rotation more accurately gives more reliable signals when evaluating candidate action sequences. The results establish an *association* between better dynamics prediction and better planning. Showing that prediction accuracy fully mediates the planning improvement would require further analysis. The offline expert-data model keeps the lowest error, so a gap remains between online curiosity-driven collection and expert-data training.
+**Interpretation.** Models trained on collision-curiosity data also had lower contact-dynamics prediction error on a common held-out set. That offers a plausible mechanistic explanation for the planning gains, because a world model that predicts object displacement and rotation more accurately gives more reliable signals when evaluating candidate action sequences. The results establish an *association* between better dynamics prediction and better planning. Showing that prediction accuracy fully mediates the planning improvement would require further analysis. The offline expert-data model keeps the lowest error, so a gap remains between online curiosity-driven collection and expert-data training.
 
-**Scientific contribution.** This experiment connects three aspects of world-model learning: the composition of the training experience, the accuracy of the learned physical dynamics, and the effectiveness of downstream goal-conditioned planning. It is evidence that interaction-aware exploration can improve both model quality and the model's practical usefulness for decision-making.
+**Scientific contribution.** This experiment connects three aspects of world-model learning: the composition of the training experience, the accuracy of the learned physical dynamics, and the effectiveness of downstream goal-conditioned planning. This links data composition, dynamics accuracy and planning success in one setup. It shows an association, not that prediction accuracy causes the planning gain.
 
 > **Code:** [`analysis/pose_probe.py`](oewm/analysis/pose_probe.py) (pose probe + contact-transition errors) · [`eval_dynamics.py`](scripts/eval_dynamics.py)
 
-### Finding 6: Mixed exploration improves DreamerV3 performance in Breakout
+### Finding 6: Mixed exploration improved on our internal DreamerV3 reproduction in Breakout
 
 **Configuration.** 32 parallel environments: 16 follow the current learned policy, 4 explore randomly and 12 maximise gameplay-region pixel change. All collected trajectories remain available for world-model training. The primary gameplay-region configuration excludes the score display and HUD.
 
@@ -217,19 +224,21 @@ Compared with offline random data, collision-based curiosity reduced position er
 | Mixed exploration excluding HUD + soft start-state weighting | 32 |
 | Mixed exploration excluding HUD + hard start-state masking | **34** |
 
+Our DreamerV3 reproduction (22) is below published DreamerV3 on Breakout (~31). The likely reason is the training protocol: our reproduction uses DreamerV3's `atari` preset (train ratio 32, sticky actions, all 18 actions, 96×96 grayscale) with 32 environments sharing the 100k-step budget, whereas the published ~31 follows the Atari 100k protocol (train ratio 256, no sticky actions, minimal action set, 64×64 colour, a single environment). Both are available in [`run_breakout.sh`](dreamerv3_explore/run_breakout.sh) (`PROTOCOL=internal` / `PROTOCOL=atari100k`). Gains below are measured against our reproduction, not against published DreamerV3.
+
 HUD-excluded mixed exploration raised the return from 22 to 28 (**+27.3%** relative). Soft imagination start-state weighting raised it to 32, and hard start-state masking to **34**. The final HUD-excluded configuration achieves:
 
 - a **54.5%** improvement over the internal vanilla DreamerV3 reproduction;
 - a **21.4%** improvement over unmasked HUD-excluded mixed exploration;
-- a return above the commonly reported human reference of 30.5, subject to evaluation-protocol compatibility.
+- a return of 34, about 3 points above published DreamerV3 (~31) and the human reference (30.5). We do not claim to beat either until our protocol matches the published one.
 
 **Interpretation.** Mixed exploration gives the world model experience collected by several behavioural strategies, exposing it to transitions the current policy rarely encounters. The improvement over the internal DreamerV3 reproduction supports the tested mixed-exploration configuration. It should not be attributed specifically to better world-model prediction without Breakout-specific world-model accuracy measurements.
 
 > **Code:** [`mixed_batch.py`](dreamerv3_explore/mixed_batch.py) (region presets `nohud` / `hud` / `whole`) · [`driver_override.py`](dreamerv3_explore/driver_override.py) · [`sweep_breakout.sh`](dreamerv3_explore/sweep_breakout.sh)
 
-### Finding 7: Selective imagination start-state sampling improves actor–critic performance
+### Finding 7: Starting imagination from policy-collected states improved Breakout return in our setup
 
-DreamerV3 learns its actor and critic from imagined trajectories generated by its learned recurrent state-space model. The actions inside imagined trajectories are sampled from the current actor, not copied from exploratory replay trajectories. Our masking therefore operates on **which replay-derived posterior latent states are used to start imagination**. The world model keeps learning from all collected experience, and only the actor–critic's start-state distribution changes.
+DreamerV3 learns its actor and critic from imagined trajectories generated by its learned recurrent state-space model. The actions inside imagined trajectories are sampled from the current actor, not copied from exploratory replay trajectories. Our masking therefore operates on **which replay-derived posterior latent states are used to start imagination**. The world model keeps learning from all collected experience, and only the actor–critic's start-state distribution changes. In the provided DreamerV3 integration ([`masking.py`](dreamerv3_explore/masking.py)), masking only reweights the actor and critic losses of imagined rollouts; if the DreamerV3 version used also trains the critic on replay trajectories, that replay-based loss is not masked.
 
 | Imagination start-state strategy | Episode return |
 |---|---:|
@@ -239,13 +248,13 @@ DreamerV3 learns its actor and critic from imagined trajectories generated by it
 
 Hard start-state masking improved return by 6 points over unrestricted sampling, and soft weighting by 4 points.
 
-**Interpretation.** The distribution of experience that is useful for learning environment dynamics need not be the same as the distribution used to start imagined policy-training trajectories. Exploratory trajectories can carry valuable dynamics information while introducing starting states that the current policy rarely visits. In the tested configuration, preferring policy-collected starting states produced better downstream performance. This is **not** evidence that exploratory actions corrupt DreamerV3's imagined rollouts, or that off-policy experience is universally harmful. The finding concerns the distribution of imagination *starting states*, not the actions generated inside imagination.
+**Interpretation.** The distribution of experience that is useful for learning environment dynamics need not be the same as the distribution used to start imagined policy-training trajectories. Exploratory trajectories can carry valuable dynamics information while introducing starting states that the current policy rarely visits. In the tested configuration, preferring policy-collected starting states gave higher return (34 vs 28). This is **not** evidence that exploratory actions corrupt DreamerV3's imagined rollouts, or that off-policy experience is universally harmful. The finding concerns the distribution of imagination *starting states*, not the actions generated inside imagination.
 
 **Related work.** DreamerV3 (Hafner et al.) shows the effectiveness of learning policies from imagined trajectories of learned world models. Curious Replay (Kauvar et al., ICML 2023) shows that prioritising experience by its relevance for world-model learning can improve adaptation. CuriosityWM studies a related but distinct intervention: keep diverse experience for world-model learning while changing the sampling distribution that starts actor–critic imagination. This separates experience collection, dynamics learning and policy optimization into distinct design decisions.
 
 > **Code:** [`masking.py`](dreamerv3_explore/masking.py) (`none` / `soft` / `hard`; loss weights or start-index resampling) · integration in [`dreamerv3_explore/README.md`](dreamerv3_explore/README.md#3-selective-imagination-start-state-sampling-findings-7-and-8)
 
-### Finding 8: The relationship between exploration and performance is non-monotonic
+### Finding 8: Return peaked at 50% exploratory environments among the tested fractions
 
 <p align="center"><img src="docs/figures/exploration_fraction.svg" width="860" alt="Exploration fraction vs Breakout return"/></p>
 
@@ -267,11 +276,11 @@ Both configurations peaked at **50%** exploratory environments among the tested 
 
 The benefit of masking grew with the share of exploratory environments. At 75% exploration, masking raised the return from 18 to 27, a **50%** relative improvement.
 
-**Interpretation.** The results show an inverted-U relationship across the tested exploration fractions. Too little exploration can limit experience diversity. Too much can reduce the share of policy-relevant starting states or otherwise skew the replay distribution unfavourably. Selective start-state sampling partly offsets the degradation at higher exploration fractions. The findings underline the need to balance exploratory and policy-guided experience. 50% is the best-performing *tested* allocation, not a universally optimal ratio.
+**Interpretation.** Across the four tested fractions, return rose and then fell. Too little exploration can limit experience diversity. Too much can reduce the share of policy-relevant starting states or otherwise skew the replay distribution unfavourably. Selective start-state sampling partly offsets the degradation at higher exploration fractions. The findings underline the need to balance exploratory and policy-guided experience. 50% is the best-performing *tested* allocation, not a universally optimal ratio.
 
 > **Code:** `assign_modes(explore_fraction=…)` in [`mixed_batch.py`](dreamerv3_explore/mixed_batch.py) · [`sweep_breakout.sh`](dreamerv3_explore/sweep_breakout.sh)
 
-### Finding 9: Gameplay-driven curiosity remains effective without score information
+### Finding 9: Region-based exploration helped even with the score display excluded
 
 <p align="center"><img src="docs/figures/hud_ablation.svg" width="860" alt="HUD ablation"/></p>
 
@@ -288,7 +297,7 @@ HUD-excluded gameplay exploration improved return by **3 points** over whole-fra
 
 > **Code:** region presets `whole`, `nohud`, `hud` in [`mixed_batch.py`](dreamerv3_explore/mixed_batch.py)
 
-### Finding 10: Interaction-aware learning improves relative long-horizon planning robustness
+### Finding 10: Success fell with goal horizon for all methods, and fell more slowly for the full configuration
 
 <p align="center"><img src="docs/figures/horizon.svg" width="860" alt="PushT success vs goal horizon"/></p>
 
@@ -312,11 +321,13 @@ All values in this table are internal results, not published horizon-specific ba
 | Method 2, iterative training | 69.1% | 19.1% |
 | Full CuriosityWM | **70.5%** | **23.1%** |
 
+At horizon 100, success rates are low (3–18%), so they rest on few successful episodes. Retention ratios at this horizon are sensitive to noise.
+
 At horizon 100 the full configuration keeps 23.1% of its short-horizon success, against 13.3% for the offline expert model, and its absolute success is 6 points higher than the internal expert-data baseline.
 
-**Interpretation.** CuriosityWM retains performance better across the tested horizons, which suggests that interaction-aware online collection and iterative training may improve robustness when planning over longer predicted sequences. Absolute long-horizon performance remains limited, however, at 18% success at horizon 100. Long-horizon difficulty can come from accumulated prediction error, optimization difficulty, action-sequence complexity or limits of the planner's search. These results show improved relative robustness in the tested configuration, but do not establish which mechanism explains it.
+**Interpretation.** The full configuration kept a larger share of its horizon-25 success at longer horizons, which suggests that interaction-aware online collection and iterative training may improve robustness when planning over longer predicted sequences. Absolute long-horizon performance remains limited, however, at 18% success at horizon 100. Long-horizon difficulty can come from accumulated prediction error, optimization difficulty, action-sequence complexity or limits of the planner's search. These results show improved relative robustness in the tested configuration, but do not establish which mechanism explains it.
 
-**Horizon definitions.** The table's horizon is the **goal-generation horizon**: the number of environment steps of reference behaviour used to produce the goal state. It is distinct from the **planner search horizon** (CEM optimises `plan.horizon` world-model steps), the **model prediction horizon** (`plan.horizon × frameskip` environment steps per plan) and the **episode execution budget** (environment steps the agent may act). The exact protocol is in [`oewm/evaluation/horizon.py`](oewm/evaluation/horizon.py).
+**Horizon definitions.** The table's horizon is the **goal-generation horizon** *H*: goals are produced by replaying *H* environment steps of a held-out trajectory from its start state (DINO-WM `goal_source: dset`; *H* = `goal_H` × frameskip). It is distinct from the **planner search horizon** (CEM optimises `goal_H` world-model steps, as in DINO-WM), the **model prediction horizon** (`goal_H` × frameskip = *H* environment steps per plan) and the **execution budget** (two executed plan chunks, 2*H* environment steps, with success checked after each chunk). The exact protocol is in [`oewm/evaluation/horizon.py`](oewm/evaluation/horizon.py).
 
 > **Code:** [`evaluation/horizon.py`](oewm/evaluation/horizon.py) · [`eval_horizon.py`](scripts/eval_horizon.py)
 
@@ -341,18 +352,20 @@ Our full Breakout configuration improves on our internally reproduced DreamerV3 
 
 ## Primary Scientific Contributions
 
-1. **Interaction-aware experience collection.** A structured online exploration strategy that combines physical-interaction intrinsic rewards, tree-search-based exploration, iterative world-model learning and learned action scoring. The full configuration achieves 78% PushT planning success without pre-collected offline training trajectories.
-2. **Controlled evidence for the importance of experience composition.** At a fixed size of 25,000 transitions, raising contact coverage from 10% to 35% improves PushT success from 44% to 71%. This establishes experience composition as an important factor in the evaluated world-model learning system.
-3. **Improved training-data efficiency.** A 25,000-transition dataset with 35% contact coverage achieves 71% success, beating a 50,000-transition dataset with 20% coverage (64%): 7 points higher with half the training transitions.
-4. **Improved physical dynamics prediction.** Collision-based curiosity reduces object-position, rotation and normalised displacement prediction errors by about 50% relative to random-data training, a plausible explanation for the improved downstream planning.
-5. **Selective experience utilization for imagined policy learning.** Keeping diverse experience for dynamics learning while selectively sampling imagination starting states improves Breakout return from 28 to 34 over unmasked gameplay-region exploration.
-6. **Empirical characterization of exploration trade-offs.** Moderate exploration performs best among the tested fractions, and the benefit of selective start-state sampling grows with the exploratory share. This points to an interaction between experience diversity and the distribution of imagined policy-training trajectories.
+1. **Interaction-aware experience collection.** An online exploration pipeline combining contact-based intrinsic rewards, tree-based local search, iterative world-model training and a learned action scorer. It reaches 78% PushT planning success without pre-collected offline trajectories (protocol: goal horizon 25, DINO-WM goal reaching).
+2. **A controlled look at data composition.** At a fixed 25,000 transitions, PushT success rose from 44% to 71% as contact coverage went from 10% to 35%. Coverage is partly confounded with the collecting policy (see Finding 2).
+3. **Data efficiency in one comparison.** A 25,000-transition, 35%-contact dataset scored 71% against 64% for a 50,000-transition, 20%-contact dataset.
+4. **Lower contact-dynamics error.** Collision-based exploration roughly halved contact position, rotation and displacement errors compared with random data. This is a plausible, not yet tested, explanation for the planning gains.
+5. **Separating data for dynamics from data for policy learning.** Keeping all experience for the world model, while starting imagination from policy-collected states, raised Breakout return from 28 to 34 compared with unmasked exploration.
+6. **Exploration trade-offs.** Among the tested fractions, 50% exploratory environments did best, and the benefit of start-state masking grew with the exploratory share.
 
 ## Final Research Conclusion
 
-**Task-relevant interaction coverage improves the effectiveness of world-model learning beyond dataset size alone.** Our controlled PushT experiments show that raising contact coverage at an identical dataset size improves planning success by 27 percentage points, and that a contact-rich dataset with half as many transitions outperforms a larger dataset with less relevant interaction coverage. These improvements coincide with substantially lower errors in predicting physical object dynamics.
+In our PushT experiments, the share of contact transitions in the training data was associated with planning success at least as strongly as dataset size. At an identical dataset size, higher contact coverage went with 27 points higher success, and a contact-rich dataset half the size scored higher than a larger, less contact-rich one. These models also had lower errors when predicting object motion during contact.
 
-Our Breakout experiments extend the investigation from experience *collection* to experience *utilization*. They show that the distribution used for world-model learning need not be the same as the distribution used to start imagined policy-training trajectories. Mixed exploration improves on the internal DreamerV3 reproduction, and selective imagination start-state sampling adds further gains.
+In Breakout, the data used to train the world model and the states used to start imagined policy training don't have to come from the same distribution. Mixed exploration improved on our internal DreamerV3 reproduction, and starting imagination from policy-collected states added further gains.
+
+These are preliminary results from one implementation. Seed-level variance, isolated ablations and protocol-matched comparisons with published baselines are the next steps.
 
 Together, the findings suggest that world-model effectiveness depends on three complementary factors:
 
@@ -364,27 +377,27 @@ These findings complement previous research on data coverage, self-supervised ex
 
 ## Reporting Details
 
-**Status of the reported results.** All internal values above were reported by the project authors from completed experiments. The run-level details below are **not yet included** in this repository and are marked as pending; they will be added to [`results/`](results/) using the templates there. No values in this README are interpolated or estimated to fill these gaps.
+**Status of the reported results.** All internal values above were reported by the project authors from completed experiments. Seeds, standard deviations and run logs are **not yet included** in this repository and are marked as pending; they will be added to [`results/`](results/) using the templates there.
 
 | Item | Status |
 |---|---|
 | Random seeds per configuration | Pending (authors) |
 | Standard deviations across seeds | Pending (authors) |
 | Run logs and per-seed result files | Pending (authors) |
-| PushT evaluation episodes per seed | Pending (authors) |
-| Breakout aggregate agent-step budget for the reported runs | Pending (authors) |
-| Breakout reward preprocessing and evaluation protocol of the reported runs | Pending (authors) |
-| Soft-weighting α used in the reported runs | Pending (authors) |
+| PushT evaluation episodes per seed | 50 (DINO-WM `n_evals`; `eval.episodes`) |
+| Breakout aggregate agent-step budget | 100,000 agent steps summed over all 32 environments (`run_breakout.sh`, `PROTOCOL=internal`) |
+| Breakout reward preprocessing and evaluation protocol | Raw game rewards (`clip_reward: False`); return = mean of the final 20 training episodes within the budget ([`collect_scores.py`](dreamerv3_explore/collect_scores.py)) |
+| Soft-weighting α | 0.25 (`SOFT_ALPHA` default in `run_breakout.sh`) |
 
-**Protocol implemented in this repository** (defaults of the reference code; the reported runs' settings will be confirmed in `results/`):
+**Evaluation and training protocol** (as implemented in this repository; every run records its protocol in `results.json` or `curiositywm_protocol.json`):
 
 | Setting | PushT | Breakout |
 |---|---|---|
-| Goal source | Environment target pose (main evaluation); state reached after *H* reference steps (horizon study) | — |
-| Planner | CEM-MPC, `plan.horizon` = 5 WM steps, 300 samples, 30 elites, 10 iterations | — (DreamerV3 actor) |
-| World-model frameskip / action repeat | 5 env steps per WM step | env action repeat 4 (DreamerV3 Atari default) |
-| Success criterion | `is_success` from gym-pusht (main); block within 20 units and 15° of the goal pose (horizon study) | — (episode return) |
-| Evaluation | 50 episodes per seed, seeds ≥ 3, mean ± std | mean return of the final 20 episodes within the budget, seeds ≥ 3 |
+| Goal source | State reached by replaying *H* = 25 environment steps of a held-out trajectory (DINO-WM `goal_source: dset`, `goal_H` 5 × frameskip 5); *H* = 50 / 100 for Finding 10 | — |
+| Planner | CEM-MPC as in DINO-WM: horizon `goal_H` WM steps, 300 samples, 30 elites, 30 iterations; `goal_H` WM steps executed per plan | — (DreamerV3 actor); DreamerV3 `atari` preset, train ratio 32 |
+| World-model frameskip / action repeat | 5 env steps per WM step | action repeat 4, sticky actions on, all 18 actions, 96×96 grayscale, 30 no-ops |
+| Success criterion | DINO-WM `eval_state`: agent and block position within 20 units of the goal and block angle within π/9, checked after each executed plan chunk; budget 2 chunks | — (episode return) |
+| Evaluation | 50 episodes per seed (evaluation seed 99 + training seed), seeds ≥ 3, mean ± std | mean return of the final 20 episodes within the budget, seeds ≥ 3 |
 | Interaction budget | collection episodes per config (`collect.n_episodes`) | 100,000 agent steps summed over all 32 environments |
 | Offline-data restrictions | Online methods use no pre-collected trajectories; offline baselines train only on their offline dataset | — |
 | Start-state masking | — | `is_explore` flag per env; `soft` weights exploratory starts by α, `hard` excludes them; world-model loss unweighted |
@@ -405,7 +418,7 @@ These findings complement previous research on data coverage, self-supervised ex
 | DINO-WM PushT dataset converter (offline expert / random baselines) | 1, 5, 10 | [`convert_dino_wm_pusht.py`](scripts/convert_dino_wm_pusht.py) |
 | DreamerV3 mixed exploration with region presets | 6, 8, 9 | [`dreamerv3_explore/`](dreamerv3_explore/) |
 | Imagination start-state sampling (`none` / `soft` / `hard`) | 6–8 | [`masking.py`](dreamerv3_explore/masking.py) |
-| Goal-horizon evaluation and retention | 10 | [`evaluation/horizon.py`](oewm/evaluation/horizon.py), [`eval_horizon.py`](scripts/eval_horizon.py) |
+| Goal-reaching evaluation protocol (DINO-WM style), horizons and retention | 1–4, 10 | [`evaluation/horizon.py`](oewm/evaluation/horizon.py), [`plan.py`](scripts/plan.py), [`eval_horizon.py`](scripts/eval_horizon.py) |
 | Multi-seed runner, mean ± std, Pearson / OLS / equivalence tests | reporting | [`experiment.py`](oewm/experiment.py), [`run_experiments.py`](scripts/run_experiments.py), [`analyze_results.py`](scripts/analyze_results.py) |
 
 The DreamerV3 components plug into the official DreamerV3 code through small patches (see [`dreamerv3_explore/README.md`](dreamerv3_explore/README.md)). Attribute names may need adapting to the DreamerV3 version you check out.
@@ -421,7 +434,7 @@ The DreamerV3 components plug into the official DreamerV3 code through small pat
 | 10 | `python scripts/eval_horizon.py --config configs/pusht.yaml --ckpt … --label …` per method and seed | `runs/horizon/results.csv` |
 | all | `python scripts/analyze_results.py <results.csv …> [--finding8]` | `summary.csv`, `report.md` (mean ± std per configuration) |
 
-A common held-out set for Finding 5 can be collected once with fixed seeds, for example `python scripts/collect_data.py --config configs/pusht.yaml --out runs/heldout/eval seed=900 collect.n_episodes=50`, with a separate probe split (`--out runs/heldout/probe seed=901`).
+PushT evaluation needs held-out goal trajectories in `runs/heldout/goals` (`eval.goal_data`): convert the DINO-WM validation split with `python scripts/convert_dino_wm_pusht.py --root <dino_wm_pusht>/val --out runs/heldout/goals`. A common held-out set for Finding 5 can be collected once with fixed seeds, for example `python scripts/collect_data.py --config configs/pusht.yaml --out runs/heldout/eval seed=900 collect.n_episodes=50`, with a separate probe split (`--out runs/heldout/probe seed=901`).
 
 ## Repository Structure
 
