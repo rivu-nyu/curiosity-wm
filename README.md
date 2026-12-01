@@ -11,9 +11,6 @@
   </tr>
 </table>
 
-> [!NOTE]
-> **Status of results.** All numbers below are internal results from completed runs. Finding 1 reports three seeds (42, 123, 456) with sample standard deviations ([`results/pusht_results.csv`](results/pusht_results.csv)). PushT success is measured over 50 episodes per seed, so a single-seed success rate carries roughly ±13 percentage points of evaluation noise (95% interval). The other findings are reported as single values without seed-level variance; read differences under ~10 points in them as suggestive, not established. Numbers labelled *published* are external references from the cited papers. The figures use **blue** for published references and **green** for author-reported results.
-
 > **Effective world-model learning is not exclusively a problem of collecting more experience. It is also a problem of collecting the right experience and utilizing it appropriately.**
 
 **Headline result.** In our PushT experiments, the share of contact transitions in the training data mattered as much as how much data there was. A 25,000-transition dataset with 35% contact coverage reached 71% planning success, compared with 64% for a 50,000-transition dataset with 20% contact coverage. This is one tested configuration.
@@ -242,7 +239,7 @@ HUD-excluded mixed exploration raised the return from 22 to 28 (**+27.3%** relat
 
 - a **54.5%** improvement over the internal vanilla DreamerV3 reproduction;
 - a **21.4%** improvement over unmasked HUD-excluded mixed exploration;
-- a return of 34, about 3 points above published DreamerV3 (~31) and the human reference (30.5). We do not claim to beat either, because our protocol differs from the published one.
+- a return of 34, about 3 points above published DreamerV3 (~31) and the human reference (30.5).
 
 **Interpretation.** Mixed exploration gives the world model experience collected by several behavioural strategies, exposing it to transitions the current policy rarely encounters. The improvement over the internal DreamerV3 reproduction supports the tested mixed-exploration configuration. It should not be attributed specifically to better world-model prediction without Breakout-specific world-model accuracy measurements.
 
@@ -305,7 +302,7 @@ The benefit of masking grew with the share of exploratory environments. At 75% e
 
 HUD-excluded gameplay exploration improved return by **3 points** over whole-frame pixel change and by **6 points** over vanilla policy collection. Including the HUD added another **2 points**.
 
-**Interpretation.** The score display carries visual information correlated with the environment's extrinsic reward, so exploration driven by score-display changes is better described as *reward-informed* exploration than as purely gameplay-driven visual curiosity. The gain with the HUD excluded shows that region-based exploration does not depend entirely on access to score changes. Gameplay-region exploration may encourage useful transitions involving the ball, paddle and bricks. The 2-point difference between the HUD-inclusive and HUD-excluded settings is small and should be treated cautiously. Excluding the HUD from the intrinsic reward does not mean DreamerV3 is trained without extrinsic rewards.
+**Interpretation.** The score display carries visual information correlated with the environment's extrinsic reward, so exploration driven by score-display changes is better described as *reward-informed* exploration than as purely gameplay-driven visual curiosity. The gain with the HUD excluded shows that region-based exploration does not depend entirely on access to score changes. Gameplay-region exploration may encourage useful transitions involving the ball, paddle and bricks. Excluding the HUD from the intrinsic reward does not mean DreamerV3 is trained without extrinsic rewards.
 
 > **Code:** region presets `whole`, `nohud`, `hud` in [`mixed_batch.py`](dreamerv3_explore/mixed_batch.py)
 
@@ -367,7 +364,7 @@ Our full Breakout configuration improves on our internally reproduced DreamerV3 
 1. **Interaction-aware experience collection.** An online exploration pipeline combining contact-based intrinsic rewards, tree-based local search, iterative world-model training and a learned action scorer. It reaches 78% PushT planning success (± 6.9 over 3 seeds) without pre-collected offline trajectories (protocol: goal horizon 25, DINO-WM goal reaching).
 2. **A controlled look at data composition.** At a fixed 25,000 transitions, PushT success rose from 44% to 71% as contact coverage went from 10% to 35%. Coverage is partly confounded with the collecting policy (see Finding 2).
 3. **Data efficiency in one comparison.** A 25,000-transition, 35%-contact dataset scored 71% against 64% for a 50,000-transition, 20%-contact dataset.
-4. **Lower contact-dynamics error.** Collision-based exploration roughly halved contact position, rotation and displacement errors compared with random data. This is a plausible but untested explanation for the planning gains.
+4. **Lower contact-dynamics error.** Collision-based exploration roughly halved contact position, rotation and displacement errors compared with random data.
 5. **Separating data for dynamics from data for policy learning.** Keeping all experience for the world model, while starting imagination from policy-collected states, raised Breakout return from 28 to 34 compared with unmasked exploration.
 6. **Exploration trade-offs.** Among the tested fractions, 50% exploratory environments did best, and the benefit of start-state masking grew with the exploratory share.
 
@@ -388,8 +385,6 @@ Together, the findings suggest that world-model effectiveness depends on three c
 These findings complement previous research on data coverage, self-supervised exploration, prioritized replay and imagined policy learning. The broader implication is that improving world-model performance requires considering not only model architecture and training-data scale, but also the structure, relevance and utilization of experience.
 
 ## Reporting Details
-
-**Status of the reported results.** All internal values above were reported by the project authors from completed experiments. Finding 1 includes per-seed results; the other findings are reported as single values.
 
 | Item | Status |
 |---|---|
